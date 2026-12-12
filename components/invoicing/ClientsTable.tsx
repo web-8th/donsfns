@@ -1,6 +1,14 @@
 ﻿'use client';
 
-import { MoreHorizontal, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import {
+  MessageSquare,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useMemo, useState, useTransition } from 'react';
 
 import { useRouter } from 'next/navigation';
@@ -39,6 +47,7 @@ import {
 } from '@/components/ui/table';
 
 import { ClientDialog } from './ClientDialog';
+import { ContactClientDialog } from './ContactClientDialog';
 
 type SearchBy = 'name' | 'email' | 'phone';
 
@@ -48,6 +57,7 @@ export function ClientsTable({ clients }: { clients: Client[] }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Client | undefined>();
   const [deleteTarget, setDeleteTarget] = useState<Client | undefined>();
+  const [contactTarget, setContactTarget] = useState<Client | undefined>();
   const [isPending, startTransition] = useTransition();
   const [searchBy, setSearchBy] = useState<SearchBy>('name');
   const [searchValue, setSearchValue] = useState('');
@@ -161,7 +171,7 @@ export function ClientsTable({ clients }: { clients: Client[] }) {
               : `${clients.length} client${clients.length !== 1 ? 's' : ''}`}
           </Text>
           <Button size='sm' onClick={openCreate}>
-            <Plus className='mr-1.5 h-4 w-4' />
+            <Plus className='h-4 w-4' />
             New Client
           </Button>
         </div>
@@ -200,7 +210,11 @@ export function ClientsTable({ clients }: { clients: Client[] }) {
               </TableRow>
             )}
             {filtered.map((c) => (
-              <TableRow key={c.id}>
+              <TableRow
+                key={c.id}
+                className='cursor-pointer'
+                onClick={() => setContactTarget(c)}
+              >
                 <TableCell className='font-medium'>{c.name}</TableCell>
                 <TableCell>{c.email}</TableCell>
                 <TableCell className='text-muted-foreground'>{c.phone ?? '—'}</TableCell>
@@ -210,6 +224,7 @@ export function ClientsTable({ clients }: { clients: Client[] }) {
                 <TableCell className='text-right'>
                   <ClientRowActions
                     client={c}
+                    onContact={() => setContactTarget(c)}
                     onEdit={() => openEdit(c)}
                     onDelete={() => setDeleteTarget(c)}
                   />
@@ -219,6 +234,11 @@ export function ClientsTable({ clients }: { clients: Client[] }) {
           </TableBody>
         </Table>
       </div>
+
+      <ContactClientDialog
+        client={contactTarget}
+        onOpenChange={(o) => !o && setContactTarget(undefined)}
+      />
 
       <ClientDialog
         open={dialogOpen}
@@ -261,56 +281,74 @@ export function ClientsTable({ clients }: { clients: Client[] }) {
 
 function ClientRowActions({
   client,
+  onContact,
   onEdit,
   onDelete,
 }: {
   client: Client;
+  onContact: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
 
+  // Stop clicks here (React bubbles portal events too) from reaching the row,
+  // which opens the contact dialog
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          variant='outline'
-          size='icon'
-          className='h-8 w-8'
-          aria-label={`Actions for ${client.name}`}
-        >
-          <MoreHorizontal className='h-4 w-4' />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align='end' className='w-44 p-1'>
-        <div className='flex flex-col'>
+    <div className='inline-flex' onClick={(e) => e.stopPropagation()}>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
           <Button
-            variant='ghost'
-            size='sm'
-            className='justify-start gap-2 font-normal'
-            onClick={() => {
-              setOpen(false);
-              onEdit();
-            }}
+            variant='outline'
+            size='icon'
+            className='h-8 w-8'
+            aria-label={`Actions for ${client.name}`}
           >
-            <Pencil className='h-3.5 w-3.5' />
-            Edit
+            <MoreHorizontal className='h-4 w-4' />
           </Button>
-          <Separator className='my-1' />
-          <Button
-            variant='ghost'
-            size='sm'
-            className='justify-start gap-2 font-normal text-destructive hover:text-white'
-            onClick={() => {
-              setOpen(false);
-              onDelete();
-            }}
-          >
-            <Trash2 className='h-3.5 w-3.5' />
-            Delete
-          </Button>
-        </div>
-      </PopoverContent>
-    </Popover>
+        </PopoverTrigger>
+        <PopoverContent align='end' className='w-44 p-1'>
+          <div className='flex flex-col'>
+            <Button
+              variant='ghost'
+              size='sm'
+              className='justify-start font-normal'
+              onClick={() => {
+                setOpen(false);
+                onContact();
+              }}
+            >
+              <MessageSquare className='h-3.5 w-3.5' />
+              Contact
+            </Button>
+            <Button
+              variant='ghost'
+              size='sm'
+              className='justify-start font-normal'
+              onClick={() => {
+                setOpen(false);
+                onEdit();
+              }}
+            >
+              <Pencil className='h-3.5 w-3.5' />
+              Edit
+            </Button>
+            <Separator className='my-1' />
+            <Button
+              variant='ghost'
+              size='sm'
+              className='justify-start font-normal text-destructive hover:text-white'
+              onClick={() => {
+                setOpen(false);
+                onDelete();
+              }}
+            >
+              <Trash2 className='h-3.5 w-3.5' />
+              Delete
+            </Button>
+          </div>
+        </PopoverContent>
+      </Popover>
+    </div>
   );
 }

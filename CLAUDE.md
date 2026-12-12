@@ -68,6 +68,8 @@ Use prefixed branches: `feature/*`, `fix/*`, `chore/*`.
 - Use shadcn/ui components for everything — buttons, cards, forms, navigation, etc.
 - Never use raw HTML elements where a shadcn component exists
 - Use the existing <Text> component for all text rendering
+- Icons inside a `<Button>`: never add `mr-*`, `ml-*` or padding to space the icon from
+  the label. shadcn's Button already sets the gap between them
 
 **Images**
 

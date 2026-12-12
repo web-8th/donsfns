@@ -258,7 +258,7 @@ export function ContactForm({ siteKey }: { siteKey: string }) {
                           !field.value && 'text-muted-foreground'
                         )}
                       >
-                        <CalendarIcon className='mr-2 h-4 w-4' />
+                        <CalendarIcon className='h-4 w-4' />
                         {field.value ? format(field.value, 'PPP') : 'Pick a date'}
                       </Button>
                     </FormControl>

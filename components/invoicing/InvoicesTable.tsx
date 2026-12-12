@@ -437,7 +437,7 @@ function InvoiceRowActions({
               variant='ghost'
               size='sm'
               className={cn(
-                'justify-start gap-2 font-normal',
+                'justify-start font-normal',
                 inv.isStale &&
                   `text-amber-600 hover:text-amber-700 dark:text-amber-500
                   dark:hover:text-amber-400`
@@ -454,7 +454,7 @@ function InvoiceRowActions({
             <Button
               variant='ghost'
               size='sm'
-              className='justify-start gap-2 font-normal'
+              className='justify-start font-normal'
               asChild
             >
               <Link href={`/invoicing/invoices/${inv.id}`}>
@@ -465,7 +465,7 @@ function InvoiceRowActions({
             <Button
               variant='ghost'
               size='sm'
-              className='justify-start gap-2 font-normal'
+              className='justify-start font-normal'
               asChild
             >
               <Link href={`/invoicing/invoices/${inv.id}/edit`}>
@@ -477,8 +477,7 @@ function InvoiceRowActions({
             <Button
               variant='ghost'
               size='sm'
-              className='justify-start gap-2 font-normal text-destructive
-                hover:text-white'
+              className='justify-start font-normal text-destructive hover:text-white'
               disabled={deleteDisabled}
               onClick={() => {
                 setMenuOpen(false);

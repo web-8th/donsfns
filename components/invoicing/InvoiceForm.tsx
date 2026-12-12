@@ -196,7 +196,7 @@ export function InvoiceForm({ clients, invoice }: Props) {
                           variant='outline'
                           className='w-full justify-start font-normal'
                         >
-                          <CalendarIcon className='mr-2 h-4 w-4 text-muted-foreground' />
+                          <CalendarIcon className='h-4 w-4 text-muted-foreground' />
                           {selected ? (
                             format(selected, 'MMM d, yyyy')
                           ) : (
@@ -265,7 +265,7 @@ export function InvoiceForm({ clients, invoice }: Props) {
               size='sm'
               onClick={() => append({ description: '', quantity: 1, rate: 0, amount: 0 })}
             >
-              <Plus className='mr-1 h-3.5 w-3.5' />
+              <Plus className='h-3.5 w-3.5' />
               Add Row
             </Button>
           </div>
