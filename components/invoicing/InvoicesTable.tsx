@@ -339,12 +339,25 @@ export function InvoicesTable({ invoices }: { invoices: InvoiceRow[] }) {
                     {format(new Date(inv.issue_date + 'T00:00:00'), 'MMM d, yyyy')}
                   </TableCell>
                   <TableCell>
-                    <Badge
-                      className='font-mono'
-                      variant={inv.status === 'sent' ? 'default' : 'secondary'}
-                    >
-                      {inv.status}
-                    </Badge>
+                    <div className='flex flex-wrap items-center gap-1.5'>
+                      <Badge
+                        className='font-mono'
+                        variant={inv.status === 'sent' ? 'default' : 'secondary'}
+                      >
+                        {inv.status}
+                      </Badge>
+                      {/* Edited after the last send: the client has an outdated copy */}
+                      {inv.isStale && (
+                        <Badge
+                          variant='outline'
+                          className='border-amber-300 bg-amber-50 font-mono text-amber-700
+                            dark:border-amber-800/60 dark:bg-amber-950/30
+                            dark:text-amber-400'
+                        >
+                          needs resend
+                        </Badge>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className='text-right font-medium'>
                     ${inv.total.toFixed(2)}
