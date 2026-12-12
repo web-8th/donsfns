@@ -1,7 +1,17 @@
 'use client';
 
 import { format } from 'date-fns';
-import { CalendarIcon, Eye, Pencil, Plus, Search, Send, Trash2, X } from 'lucide-react';
+import {
+  CalendarIcon,
+  Eye,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Search,
+  Send,
+  Trash2,
+  X,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
@@ -18,7 +28,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,6 +40,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/Text';
 import {
@@ -41,12 +51,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 
 interface LatestLog {
   sent_at: string;
@@ -320,11 +324,13 @@ export function InvoicesTable({ invoices }: { invoices: InvoiceRow[] }) {
             )}
             {filtered.map((inv) => {
               const isSending = sendingId === inv.id;
-              const recipientEmail = inv.latestLog?.recipient_email ?? inv.clients?.email;
-              const isResend = inv.status === 'sent' || inv.latestLog !== null;
 
               return (
-                <TableRow key={inv.id}>
+                <TableRow
+                  key={inv.id}
+                  className='cursor-pointer'
+                  onClick={() => router.push(`/invoicing/invoices/${inv.id}`)}
+                >
                   <TableCell className='font-mono text-sm font-medium'>
                     {inv.invoice_number}
                   </TableCell>
@@ -343,172 +349,15 @@ export function InvoicesTable({ invoices }: { invoices: InvoiceRow[] }) {
                   <TableCell className='text-right font-medium'>
                     ${inv.total.toFixed(2)}
                   </TableCell>
-                  <TableCell>
-                    <div className='flex items-center justify-end gap-1'>
-                      <TooltipProvider>
-                        {/* Send / Resend */}
-                        {isSending ? (
-                          <Button
-                            variant='outline'
-                            size='sm'
-                            className='h-8 px-2'
-                            disabled
-                          >
-                            <Spinner /> Sending
-                          </Button>
-                        ) : (
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                              <Button
-                                variant='outline'
-                                size='sm'
-                                className={cn(
-                                  'h-8 gap-1.5 px-2 text-xs font-medium',
-                                  inv.isStale &&
-                                    `text-amber-600 hover:text-amber-700
-                                      dark:text-amber-500 dark:hover:text-amber-400`
-                                )}
-                                disabled={sendingId !== null}
-                              >
-                                <div className='relative'>
-                                  <Send className='h-3.5 w-3.5' />
-                                  {inv.isStale && (
-                                    <span
-                                      className='absolute -right-0.5 -top-0.5 h-1.5 w-1.5
-                                        rounded-full bg-amber-500'
-                                    />
-                                  )}
-                                </div>
-                                {isResend ? 'Resend' : 'Send'}
-                              </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>
-                                  {inv.isStale
-                                    ? 'Invoice edited since last send'
-                                    : isResend
-                                      ? `Resend ${inv.invoice_number}?`
-                                      : `Send ${inv.invoice_number}?`}
-                                </AlertDialogTitle>
-                                <AlertDialogDescription asChild>
-                                  <div className='space-y-3 text-sm text-muted-foreground'>
-                                    {inv.isStale && inv.latestLog && (
-                                      <div
-                                        className='rounded-md border border-amber-200
-                                          bg-amber-50 px-3 py-2 text-amber-900
-                                          dark:border-amber-800/50 dark:bg-amber-950/30
-                                          dark:text-amber-200'
-                                      >
-                                        This invoice was sent to{' '}
-                                        <strong>{inv.latestLog.recipient_email}</strong>{' '}
-                                        on{' '}
-                                        <strong>
-                                          {format(
-                                            new Date(inv.latestLog.sent_at),
-                                            'MMM d, yyyy'
-                                          )}
-                                        </strong>{' '}
-                                        but has since been edited. The client may have an
-                                        outdated version.
-                                      </div>
-                                    )}
-                                    <p>
-                                      {isResend
-                                        ? `A new PDF of ${inv.invoice_number} will be generated and emailed to ${recipientEmail}.`
-                                        : `A PDF of ${inv.invoice_number} will be generated and emailed to ${recipientEmail}.`}
-                                    </p>
-                                  </div>
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction onClick={() => handleSend(inv.id)}>
-                                  {isResend ? 'Resend' : 'Send'}
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-                        )}
-
-                        {/* View */}
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              variant='outline'
-                              size='icon'
-                              className='h-8 w-8'
-                              asChild
-                            >
-                              <Link href={`/invoicing/invoices/${inv.id}`}>
-                                <Eye className='h-3.5 w-3.5' />
-                              </Link>
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>View invoice</TooltipContent>
-                        </Tooltip>
-
-                        {/* Edit */}
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              variant='outline'
-                              size='icon'
-                              className='h-8 w-8'
-                              asChild
-                            >
-                              <Link href={`/invoicing/invoices/${inv.id}/edit`}>
-                                <Pencil className='h-3.5 w-3.5' />
-                              </Link>
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>Edit invoice</TooltipContent>
-                        </Tooltip>
-
-                        {/* Delete */}
-                        <AlertDialog>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <AlertDialogTrigger asChild>
-                                <Button
-                                  variant='outline'
-                                  size='icon'
-                                  className='h-8 w-8 text-destructive
-                                    hover:text-destructive'
-                                  disabled={isPending}
-                                >
-                                  {isPending ? (
-                                    <Spinner className='h-3.5 w-3.5' />
-                                  ) : (
-                                    <Trash2 className='h-3.5 w-3.5' />
-                                  )}
-                                </Button>
-                              </AlertDialogTrigger>
-                            </TooltipTrigger>
-                            <TooltipContent>Delete invoice</TooltipContent>
-                          </Tooltip>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>Delete invoice?</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                This will permanently delete invoice{' '}
-                                <strong>{inv.invoice_number}</strong> and its email log.
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>Cancel</AlertDialogCancel>
-                              <AlertDialogAction
-                                onClick={() => handleDelete(inv.id)}
-                                className='bg-destructive text-destructive-foreground
-                                  hover:bg-destructive/90'
-                              >
-                                Delete
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      </TooltipProvider>
-                    </div>
+                  <TableCell className='text-right'>
+                    <InvoiceRowActions
+                      inv={inv}
+                      isSending={isSending}
+                      sendDisabled={sendingId !== null}
+                      deleteDisabled={isPending}
+                      onSend={() => handleSend(inv.id)}
+                      onDelete={() => handleDelete(inv.id)}
+                    />
                   </TableCell>
                 </TableRow>
               );
@@ -516,6 +365,186 @@ export function InvoicesTable({ invoices }: { invoices: InvoiceRow[] }) {
           </TableBody>
         </Table>
       </div>
+    </div>
+  );
+}
+
+interface InvoiceRowActionsProps {
+  inv: InvoiceRow;
+  isSending: boolean;
+  sendDisabled: boolean;
+  deleteDisabled: boolean;
+  onSend: () => void;
+  onDelete: () => void;
+}
+
+function InvoiceRowActions({
+  inv,
+  isSending,
+  sendDisabled,
+  deleteDisabled,
+  onSend,
+  onDelete,
+}: InvoiceRowActionsProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [sendOpen, setSendOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+
+  const recipientEmail = inv.latestLog?.recipient_email ?? inv.clients?.email;
+  const isResend = inv.status === 'sent' || inv.latestLog !== null;
+  const busy = isSending || deleteDisabled;
+
+  // Stop clicks here (React bubbles portal events too: popover, dialogs) from
+  // reaching the row, which opens the invoice
+  return (
+    <div className='inline-flex' onClick={(e) => e.stopPropagation()}>
+      <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            variant='outline'
+            size='icon'
+            className='relative h-8 w-8'
+            aria-label={`Actions for invoice ${inv.invoice_number}`}
+          >
+            {busy ? (
+              <Spinner className='h-4 w-4' />
+            ) : (
+              <MoreHorizontal className='h-4 w-4' />
+            )}
+            {inv.isStale && !busy && (
+              <span
+                className='absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-amber-500'
+              />
+            )}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align='end' className='w-44 p-1'>
+          <div className='flex flex-col'>
+            <Button
+              variant='ghost'
+              size='sm'
+              className={cn(
+                'justify-start gap-2 font-normal',
+                inv.isStale &&
+                  `text-amber-600 hover:text-amber-700 dark:text-amber-500
+                  dark:hover:text-amber-400`
+              )}
+              disabled={sendDisabled}
+              onClick={() => {
+                setMenuOpen(false);
+                setSendOpen(true);
+              }}
+            >
+              <Send className='h-3.5 w-3.5' />
+              {isResend ? 'Resend' : 'Send'}
+            </Button>
+            <Button
+              variant='ghost'
+              size='sm'
+              className='justify-start gap-2 font-normal'
+              asChild
+            >
+              <Link href={`/invoicing/invoices/${inv.id}`}>
+                <Eye className='h-3.5 w-3.5' />
+                View
+              </Link>
+            </Button>
+            <Button
+              variant='ghost'
+              size='sm'
+              className='justify-start gap-2 font-normal'
+              asChild
+            >
+              <Link href={`/invoicing/invoices/${inv.id}/edit`}>
+                <Pencil className='h-3.5 w-3.5' />
+                Edit
+              </Link>
+            </Button>
+            <Separator className='my-1' />
+            <Button
+              variant='ghost'
+              size='sm'
+              className='justify-start gap-2 font-normal text-destructive
+                hover:text-white'
+              disabled={deleteDisabled}
+              onClick={() => {
+                setMenuOpen(false);
+                setDeleteOpen(true);
+              }}
+            >
+              <Trash2 className='h-3.5 w-3.5' />
+              Delete
+            </Button>
+          </div>
+        </PopoverContent>
+      </Popover>
+
+      {/* Send / Resend confirmation */}
+      <AlertDialog open={sendOpen} onOpenChange={setSendOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {inv.isStale
+                ? 'Invoice edited since last send'
+                : isResend
+                  ? `Resend ${inv.invoice_number}?`
+                  : `Send ${inv.invoice_number}?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className='space-y-3 text-left text-sm text-muted-foreground'>
+                {inv.isStale && inv.latestLog && (
+                  <div
+                    className='rounded-md border border-amber-200 bg-amber-50 px-3 py-2
+                      text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/30
+                      dark:text-amber-200'
+                  >
+                    This invoice was sent to{' '}
+                    <strong>{inv.latestLog.recipient_email}</strong> on{' '}
+                    <strong>
+                      {format(new Date(inv.latestLog.sent_at), 'MMM d, yyyy')}
+                    </strong>{' '}
+                    but has since been edited. The client may have an outdated version.
+                  </div>
+                )}
+                <p>
+                  {isResend
+                    ? `A new PDF of ${inv.invoice_number} will be generated and emailed to ${recipientEmail}.`
+                    : `A PDF of ${inv.invoice_number} will be generated and emailed to ${recipientEmail}.`}
+                </p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={onSend}>
+              {isResend ? 'Resend' : 'Send'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete confirmation */}
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete invoice?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete invoice <strong>{inv.invoice_number}</strong>{' '}
+              and its email log.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={onDelete}
+              className='bg-destructive text-destructive-foreground
+                hover:bg-destructive/90'
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

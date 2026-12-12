@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { MoreHorizontal, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { useMemo, useState, useTransition } from 'react';
 
 import { useRouter } from 'next/navigation';
@@ -25,6 +25,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/Text';
 import {
@@ -35,12 +37,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 
 import { ClientDialog } from './ClientDialog';
 
@@ -211,37 +207,12 @@ export function ClientsTable({ clients }: { clients: Client[] }) {
                 <TableCell className='max-w-[200px] truncate text-muted-foreground'>
                   {c.address ?? '—'}
                 </TableCell>
-                <TableCell>
-                  <div className='flex gap-1'>
-                    <TooltipProvider>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            variant='ghost'
-                            size='icon'
-                            className='h-8 w-8'
-                            onClick={() => openEdit(c)}
-                          >
-                            <Pencil className='h-3.5 w-3.5' />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>Edit client</TooltipContent>
-                      </Tooltip>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            variant='ghost'
-                            size='icon'
-                            className='h-8 w-8 text-destructive hover:text-destructive'
-                            onClick={() => setDeleteTarget(c)}
-                          >
-                            <Trash2 className='h-3.5 w-3.5' />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>Delete client</TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  </div>
+                <TableCell className='text-right'>
+                  <ClientRowActions
+                    client={c}
+                    onEdit={() => openEdit(c)}
+                    onDelete={() => setDeleteTarget(c)}
+                  />
                 </TableCell>
               </TableRow>
             ))}
@@ -285,5 +256,61 @@ export function ClientsTable({ clients }: { clients: Client[] }) {
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+function ClientRowActions({
+  client,
+  onEdit,
+  onDelete,
+}: {
+  client: Client;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          variant='outline'
+          size='icon'
+          className='h-8 w-8'
+          aria-label={`Actions for ${client.name}`}
+        >
+          <MoreHorizontal className='h-4 w-4' />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align='end' className='w-44 p-1'>
+        <div className='flex flex-col'>
+          <Button
+            variant='ghost'
+            size='sm'
+            className='justify-start gap-2 font-normal'
+            onClick={() => {
+              setOpen(false);
+              onEdit();
+            }}
+          >
+            <Pencil className='h-3.5 w-3.5' />
+            Edit
+          </Button>
+          <Separator className='my-1' />
+          <Button
+            variant='ghost'
+            size='sm'
+            className='justify-start gap-2 font-normal text-destructive hover:text-white'
+            onClick={() => {
+              setOpen(false);
+              onDelete();
+            }}
+          >
+            <Trash2 className='h-3.5 w-3.5' />
+            Delete
+          </Button>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }
