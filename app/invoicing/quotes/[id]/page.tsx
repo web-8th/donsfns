@@ -9,6 +9,7 @@ import { LineItemsSummary } from '@/components/invoicing/LineItemsSummary';
 import {
   CopyQuoteLinkButton,
   DeleteDraftQuoteButton,
+  SignedPdfLink,
 } from '@/components/invoicing/QuoteAdminActions';
 import { QuoteStatusBadge } from '@/components/invoicing/QuoteStatusBadge';
 import { SendInvoiceButton } from '@/components/invoicing/SendInvoiceButton';
@@ -175,6 +176,11 @@ export default async function QuoteDetailPage({
                 {when(quote.accepted_at)} by {quote.signature_name}
               </Row>
             )}
+            {quote.signed_pdf_path && (
+              <Row label='Signed copy'>
+                <SignedPdfLink quoteId={id} path={quote.signed_pdf_path} />
+              </Row>
+            )}
             {quote.status === 'declined' && quote.declined_at && (
               <>
                 <Row label='Declined'>{when(quote.declined_at)}</Row>
@@ -184,6 +190,24 @@ export default async function QuoteDetailPage({
             )}
           </Panel>
         </div>
+
+        {quote.status === 'changes_requested' && quote.change_request_note && (
+          <div
+            className='rounded-md border border-amber-200 bg-amber-50 px-4 py-3
+              dark:border-amber-800/50 dark:bg-amber-950/30'
+          >
+            <Text as='p' size='sm' className='font-medium'>
+              {client.name} asked for changes
+              {quote.change_requested_at && ` on ${when(quote.change_requested_at)}`}
+            </Text>
+            <Text as='p' size='sm' className='mt-1 whitespace-pre-wrap'>
+              {quote.change_request_note}
+            </Text>
+            <Text as='p' size='xs' variant='muted' className='mt-2'>
+              Edit the quote and resend it. The customer can accept the new version.
+            </Text>
+          </div>
+        )}
 
         <div className='space-y-4'>
           <LineItemsSummary {...(quote.accepted_snapshot ?? quote)} />

@@ -47,3 +47,20 @@ export function buildQuoteEmailHtml(s: QuoteSnapshot, link: string) {
     s.business
   );
 }
+
+export function buildQuoteAcceptedHtml(s: QuoteSnapshot, link: string) {
+  return emailLayout(
+    'Quote accepted',
+    `<p>Hi ${esc(s.client.name)},</p>
+     <p>Thanks for accepting quote ${s.quote_number} (${money(s.total)}). Your signed copy, including the approved fence sketch, is attached.</p>
+     ${emailButton(link, 'View your quote')}`,
+    s.business
+  );
+}
+
+export function buildDonNoticeHtml(message: string, adminLink: string) {
+  return emailLayout(
+    'Quote activity',
+    `<p>${esc(message)}</p>${emailButton(adminLink, 'Open in admin')}`
+  );
+}

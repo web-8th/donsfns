@@ -85,3 +85,23 @@ export function DeleteDraftQuoteButton({
     </AlertDialog>
   );
 }
+
+export function SignedPdfLink({ quoteId, path }: { quoteId: string; path: string }) {
+  const { toast } = useToast();
+  return (
+    <Button
+      variant='link'
+      className='h-auto p-0'
+      onClick={async () => {
+        const res = await fetch(
+          `/api/invoicing/quotes/${quoteId}/pdf-url?pdf_path=${encodeURIComponent(path)}`
+        );
+        const { url } = await res.json();
+        if (url) window.open(url, '_blank');
+        else toast.error('Something went wrong. Please try again or refresh.');
+      }}
+    >
+      Download PDF
+    </Button>
+  );
+}

@@ -53,3 +53,10 @@ export function normalizeGstNumber(v: string): string | null {
 
 export const costPrice = (c: { cost: number; multiplier: number; markup_pct: number }) =>
   round2(c.cost * c.multiplier * (1 + c.markup_pct / 100));
+
+export const DECLINE_REASONS = [
+  'Too expensive',
+  'Went with someone else',
+  'Project cancelled / postponed',
+  'Other',
+] as const;

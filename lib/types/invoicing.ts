@@ -1,4 +1,5 @@
 export type {
+  Activity,
   BusinessInfo,
   BusinessSettings,
   Client,

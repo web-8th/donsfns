@@ -77,6 +77,12 @@ export async function POST(
     .from('quotes')
     .update({ status: 'sent', sent_at, expires_at, updated_at: sent_at })
     .eq('id', id);
+  // A revised quote after a decline or expiry reopens the job
+  await db
+    .from('jobs')
+    .update({ status: 'quoted', updated_at: sent_at })
+    .eq('id', quote.job_id)
+    .in('status', ['declined', 'expired']);
 
   revalidatePath(`/invoicing/quotes/${id}`);
   revalidatePath('/invoicing/quotes');

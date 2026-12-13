@@ -2,8 +2,10 @@
 import { renderToBuffer, type DocumentProps } from '@react-pdf/renderer';
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib';
 import { createElement, type ReactElement } from 'react';
+import { Resend } from 'resend';
 
 import { QuotePDF, type Signature } from '@/components/invoicing/QuotePDF';
+import { buildDonNoticeHtml } from '@/lib/invoicing/quote-email';
 import { round2, TERMS } from '@/lib/invoicing/shared';
 import type {
   BusinessSettings,
@@ -183,4 +185,44 @@ export async function mergeStampedSketches(
     }
   }
   return Buffer.from(await out.save());
+}
+
+export const siteUrl = () => process.env.SITE_URL ?? 'https://donsfences.ca';
+
+export async function sendEmail(
+  to: string,
+  subject: string,
+  html: string,
+  attachments?: { filename: string; content: Buffer }[]
+) {
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const from = `Don's Fences & Services <${process.env.FROM_EMAIL ?? 'donsfences@web8th.com'}>`;
+  return resend.emails.send({ from, to, subject, html, attachments });
+}
+
+/**
+ * Adds an item to Don's activity feed and, if enabled in Settings, emails him a
+ * heads-up with a link to the admin. Pass email: false when he's emailed separately.
+ */
+export async function logActivity(
+  db: DB,
+  a: {
+    job_id: string;
+    quote_id?: string;
+    invoice_id?: string;
+    type: string;
+    message: string;
+  },
+  opts: { email?: boolean } = {}
+) {
+  await db.from('activity').insert(a);
+  const to = process.env.TO_EMAIL;
+  if (opts.email === false || !to || !(await getSettings(db)).notify_email) return;
+  const path = a.quote_id ? `quotes/${a.quote_id}` : `invoices/${a.invoice_id}`;
+  const { error } = await sendEmail(
+    to,
+    a.message,
+    buildDonNoticeHtml(a.message, `${siteUrl()}/invoicing/${path}`)
+  );
+  if (error) console.error('Activity email failed:', error.message);
 }

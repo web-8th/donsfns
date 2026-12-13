@@ -153,8 +153,22 @@ export interface Quote {
   declined_at: string | null;
   decline_reason: string | null;
   decline_note: string | null;
+  signed_pdf_path: string | null;
+  change_request_note: string | null;
+  change_requested_at: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface Activity {
+  id: string;
+  job_id: string;
+  quote_id: string | null;
+  invoice_id: string | null;
+  type: string;
+  message: string;
+  created_at: string;
+  read_at: string | null;
 }
 
 export interface QuoteSnapshot extends Omit<InvoiceSnapshot, 'invoice_number'> {
