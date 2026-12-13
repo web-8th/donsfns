@@ -126,11 +126,10 @@ export function InvoiceForm({
     },
   });
 
-  function onClientChange(id: string) {
+  function onClientChange(id: string, c: Client) {
     form.setValue('client_id', id, { shouldValidate: true });
     // GST exemption follows the client (status First Nations)
-    const c = clients.find((x) => x.id === id);
-    if (c) form.setValue('gst_exempt', !!c.gst_exempt);
+    form.setValue('gst_exempt', !!c.gst_exempt);
   }
 
   function onSubmit(values: FormValues) {

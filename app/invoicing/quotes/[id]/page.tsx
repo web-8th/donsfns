@@ -23,6 +23,7 @@ import {
   SignedPdfLink,
 } from '@/components/invoicing/QuoteAdminActions';
 import { QuoteStatusBadge } from '@/components/invoicing/QuoteStatusBadge';
+import { DuplicateButton } from '@/components/invoicing/DuplicateButton';
 import { SendInvoiceButton } from '@/components/invoicing/SendInvoiceButton';
 import { SentHistory } from '@/components/invoicing/SentHistory';
 import { SketchGallery } from '@/components/quote/SketchGallery';
@@ -210,6 +211,7 @@ export default async function QuoteDetailPage({
             {quote.status === 'draft' && (
               <DeleteDraftQuoteButton quoteId={id} number={quote.quote_number} />
             )}
+            <DuplicateButton kind='quote' id={id} number={quote.quote_number} />
             {quote.status !== 'draft' && <CopyQuoteLinkButton token={quote.token} />}
             {!locked && (
               <>

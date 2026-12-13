@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Eye, MoreHorizontal, Pencil, Send, Trash2 } from 'lucide-react';
+import { CopyPlus, Eye, MoreHorizontal, Pencil, Send, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
+import { useDuplicate } from '@/components/invoicing/DuplicateButton';
 import { GstNumberDialog } from '@/components/invoicing/GstNumberDialog';
 import { useToast } from '@/hooks/use-toast';
 import { GST_NUMBER_MISSING } from '@/lib/invoicing/shared';
@@ -31,7 +32,7 @@ interface Props {
   recipientEmail: string;
 }
 
-/** Row menu for the quotes list, same as the invoices list: send, view, edit, delete. */
+/** Row menu for the quotes list, same as the invoices list: send, view, edit, duplicate, delete. */
 export function QuoteRowActions({ id, number, status, recipientEmail }: Props) {
   const router = useRouter();
   const { toast } = useToast();
@@ -40,6 +41,7 @@ export function QuoteRowActions({ id, number, status, recipientEmail }: Props) {
   const [sendOpen, setSendOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [gstOpen, setGstOpen] = useState(false);
+  const copy = useDuplicate('quote', id, number);
 
   // Mirrors the API: accepted/cancelled quotes can't be edited or sent, only drafts deleted
   const locked = status === 'accepted' || status === 'cancelled';
@@ -77,7 +79,7 @@ export function QuoteRowActions({ id, number, status, recipientEmail }: Props) {
             className='h-8 w-8'
             aria-label={`Actions for quote ${number}`}
           >
-            {isPending ? (
+            {isPending || copy.isPending ? (
               <Spinner className='h-4 w-4' />
             ) : (
               <MoreHorizontal className='h-4 w-4' />
@@ -125,6 +127,19 @@ export function QuoteRowActions({ id, number, status, recipientEmail }: Props) {
                 </Link>
               </Button>
             )}
+            <Button
+              variant='ghost'
+              size='sm'
+              className='justify-start font-normal'
+              disabled={copy.isPending}
+              onClick={() => {
+                setMenuOpen(false);
+                copy.duplicate();
+              }}
+            >
+              <CopyPlus className='h-3.5 w-3.5' />
+              Duplicate
+            </Button>
             {status === 'draft' && (
               <>
                 <Separator className='my-1' />

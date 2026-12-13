@@ -7,7 +7,7 @@ const variant = {
   changes_requested: 'outline',
   accepted: 'default',
   declined: 'destructive',
-  cancelled: 'secondary',
+  cancelled: 'destructive',
 } as const;
 
 export function QuoteStatusBadge({ status }: { status: Quote['status'] }) {

@@ -3,6 +3,7 @@
 import { format } from 'date-fns';
 import {
   CalendarIcon,
+  CopyPlus,
   Eye,
   MoreHorizontal,
   Pencil,
@@ -17,6 +18,7 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 
 import type { Client, Invoice } from '@/types/database';
+import { useDuplicate } from '@/components/invoicing/DuplicateButton';
 import { GstNumberDialog } from '@/components/invoicing/GstNumberDialog';
 import { useToast } from '@/hooks/use-toast';
 import { GST_NUMBER_MISSING } from '@/lib/invoicing/shared';
@@ -457,7 +459,8 @@ function InvoiceRowActions({
 
   const recipientEmail = inv.latestLog?.recipient_email ?? inv.clients?.email;
   const isResend = inv.status === 'sent' || inv.latestLog !== null;
-  const busy = isSending || deleteDisabled;
+  const copy = useDuplicate('invoice', inv.id, inv.invoice_number);
+  const busy = isSending || deleteDisabled || copy.isPending;
 
   // Stop clicks here (React bubbles portal events too: popover, dialogs) from
   // reaching the row, which opens the invoice
@@ -524,6 +527,19 @@ function InvoiceRowActions({
                 <Pencil className='h-3.5 w-3.5' />
                 Edit
               </Link>
+            </Button>
+            <Button
+              variant='ghost'
+              size='sm'
+              className='justify-start font-normal'
+              disabled={copy.isPending}
+              onClick={() => {
+                setMenuOpen(false);
+                copy.duplicate();
+              }}
+            >
+              <CopyPlus className='h-3.5 w-3.5' />
+              Duplicate
             </Button>
             <Separator className='my-1' />
             <Button

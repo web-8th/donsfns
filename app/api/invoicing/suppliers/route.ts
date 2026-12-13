@@ -15,13 +15,17 @@ export async function POST(request: NextRequest) {
   const name = String(body.name ?? '').trim();
   if (!name) return NextResponse.json({ error: 'Name is required' }, { status: 400 });
   const supabase = createAdminClient();
-  const { error } = await supabase.from('suppliers').insert({
-    name,
-    email: body.email || null,
-    phone: body.phone || null,
-    address: body.address || null,
-    notes: body.notes || null,
-  });
+  const { data, error } = await supabase
+    .from('suppliers')
+    .insert({
+      name,
+      email: body.email || null,
+      phone: body.phone || null,
+      address: body.address || null,
+      notes: body.notes || null,
+    })
+    .select('*')
+    .single();
   if (error) {
     const msg =
       error.code === '23505'
@@ -30,5 +34,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: msg }, { status: 500 });
   }
   revalidatePath('/invoicing/suppliers');
-  return NextResponse.json({}, { status: 201 });
+  return NextResponse.json(data, { status: 201 });
 }

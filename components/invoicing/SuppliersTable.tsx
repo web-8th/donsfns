@@ -1,6 +1,14 @@
 'use client';
 
-import { MoreHorizontal, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import {
+  MessageSquare,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useMemo, useState, useTransition } from 'react';
 
 import { useRouter } from 'next/navigation';
@@ -38,6 +46,7 @@ import {
 } from '@/components/ui/table';
 import { Text } from '@/components/Text';
 
+import { ContactClientDialog } from './ContactClientDialog';
 import { SupplierDialog } from './SupplierDialog';
 import { DraftBadge, DraftRow } from './DraftRow';
 
@@ -56,6 +65,7 @@ export function SuppliersTable({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<Supplier | undefined>();
   const [deleteTarget, setDeleteTarget] = useState<Supplier | undefined>();
+  const [contactTarget, setContactTarget] = useState<Supplier | undefined>();
   const [isPending, startTransition] = useTransition();
   const [searchBy, setSearchBy] = useState<SearchBy>('name');
   const [searchValue, setSearchValue] = useState('');
@@ -220,7 +230,11 @@ export function SuppliersTable({
               </TableRow>
             )}
             {filtered.map((s) => (
-              <TableRow key={s.id} className='cursor-pointer' onClick={() => openEdit(s)}>
+              <TableRow
+                key={s.id}
+                className='cursor-pointer'
+                onClick={() => setContactTarget(s)}
+              >
                 <TableCell className='font-medium'>
                   <div className='flex flex-wrap items-center gap-1.5'>
                     {s.name}
@@ -249,6 +263,7 @@ export function SuppliersTable({
                 <TableCell className='text-right'>
                   <SupplierRowActions
                     supplier={s}
+                    onContact={() => setContactTarget(s)}
                     onEdit={() => openEdit(s)}
                     onDelete={() => setDeleteTarget(s)}
                   />
@@ -266,6 +281,11 @@ export function SuppliersTable({
           if (!open) setEditTarget(undefined);
         }}
         supplier={editTarget}
+      />
+
+      <ContactClientDialog
+        client={contactTarget}
+        onOpenChange={(o) => !o && setContactTarget(undefined)}
       />
 
       <AlertDialog
@@ -300,17 +320,19 @@ export function SuppliersTable({
 
 function SupplierRowActions({
   supplier,
+  onContact,
   onEdit,
   onDelete,
 }: {
   supplier: Supplier;
+  onContact: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
 
   // Stop clicks here (React bubbles portal events too) from reaching the row,
-  // which opens the edit dialog
+  // which opens the contact dialog
   return (
     <div className='inline-flex' onClick={(e) => e.stopPropagation()}>
       <Popover open={open} onOpenChange={setOpen}>
@@ -326,6 +348,18 @@ function SupplierRowActions({
         </PopoverTrigger>
         <PopoverContent align='end' className='w-44 p-1'>
           <div className='flex flex-col'>
+            <Button
+              variant='ghost'
+              size='sm'
+              className='justify-start font-normal'
+              onClick={() => {
+                setOpen(false);
+                onContact();
+              }}
+            >
+              <MessageSquare className='h-3.5 w-3.5' />
+              Contact
+            </Button>
             <Button
               variant='ghost'
               size='sm'

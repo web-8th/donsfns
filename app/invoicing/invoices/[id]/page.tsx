@@ -16,6 +16,7 @@ import { owing, paymentRequestText, round2 } from '@/lib/invoicing/shared';
 import { computeIsStale } from '@/lib/invoicing/is-stale';
 import { LineItemsSummary } from '@/components/invoicing/LineItemsSummary';
 import { SentHistory } from '@/components/invoicing/SentHistory';
+import { DuplicateButton } from '@/components/invoicing/DuplicateButton';
 import { SendInvoiceButton } from '@/components/invoicing/SendInvoiceButton';
 import { Text } from '@/components/Text';
 import { Badge } from '@/components/ui/badge';
@@ -139,7 +140,8 @@ export default async function InvoiceDetailPage({
             </Text>
           </div>
           <div className='flex flex-col items-end gap-1 w-full'>
-            <div className='flex gap-2'>
+            <div className='flex flex-wrap justify-end gap-2'>
+              <DuplicateButton kind='invoice' id={id} number={invoice.invoice_number} />
               <Button variant='outline' asChild>
                 <Link href={`/invoicing/invoices/${id}/edit`}>
                   <Pencil />

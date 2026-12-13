@@ -50,9 +50,19 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   client?: Client;
+  // New clients only: name to start with (what was typed in a picker's search)
+  defaultName?: string;
+  // New clients only: called with the saved client, e.g. to select it in a picker
+  onCreated?: (client: Client) => void;
 }
 
-export function ClientDialog({ open, onOpenChange, client }: Props) {
+export function ClientDialog({
+  open,
+  onOpenChange,
+  client,
+  defaultName,
+  onCreated,
+}: Props) {
   const router = useRouter();
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
@@ -75,7 +85,7 @@ export function ClientDialog({ open, onOpenChange, client }: Props) {
   useEffect(() => {
     if (open) {
       form.reset({
-        name: client?.name ?? '',
+        name: client?.name ?? defaultName ?? '',
         email: client?.email ?? '',
         phone: client?.phone ? formatPhone(client.phone) : '',
         address: client?.address ?? '',
@@ -84,7 +94,7 @@ export function ClientDialog({ open, onOpenChange, client }: Props) {
         band_name: client?.band_name ?? '',
       });
     }
-  }, [open, client, form]);
+  }, [open, client, defaultName, form]);
 
   // Autosave unsubmitted work (declared after the reset above so a draft wins)
   const draft = useFormDraft({
@@ -125,6 +135,7 @@ export function ClientDialog({ open, onOpenChange, client }: Props) {
       await draft.clear();
       form.reset();
       onOpenChange(false);
+      if (!client) onCreated?.(result as Client);
       router.refresh();
       toast.success(client ? 'Client updated.' : 'Client created.');
     });
@@ -137,7 +148,15 @@ export function ClientDialog({ open, onOpenChange, client }: Props) {
           <DialogTitle>{client ? 'Edit Client' : 'New Client'}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-4'>
+          {/* Stop the submit here: React bubbles it through the portal, and when this
+              dialog opens from inside the quote form it would submit that too */}
+          <form
+            onSubmit={(e) => {
+              e.stopPropagation();
+              form.handleSubmit(onSubmit)(e);
+            }}
+            className='space-y-4'
+          >
             <DraftNotice
               restoredAt={draft.restoredAt}
               savedAt={draft.savedAt}
