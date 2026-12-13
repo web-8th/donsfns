@@ -6,8 +6,7 @@
 #   PROD_AT=20261212050000 scripts/local-db.sh
 #
 # Reads prod only (pg_dump). The CLI is unlinked again on exit so nothing else can
-# reach prod by accident. Customer emails are masked to Resend's test sink, so a local
-# "Send" never emails a real customer.
+# reach prod by accident. Customer emails are real: a local "Send" emails the customer.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -72,19 +71,4 @@ for f in supabase/migrations/*.sql; do
   fi
 done
 
-psql_local -c "update public.clients set email = 'delivered+' || left(id::text, 8) || '@resend.dev'"
-# Same address in the sent snapshots, or every sent invoice shows "needs resend"
-# (the stale check compares the client's email with the one it was sent to)
-psql_local <<'SQL'
-update public.invoice_email_log l
-set snapshot = jsonb_set(l.snapshot, '{client,email}', to_jsonb(c.email)),
-    recipient_email = c.email
-from public.invoices i join public.clients c on c.id = i.client_id
-where i.id = l.invoice_id;
-update public.quote_email_log l
-set snapshot = jsonb_set(l.snapshot, '{client,email}', to_jsonb(c.email)),
-    recipient_email = c.email
-from public.quotes q join public.clients c on c.id = q.client_id
-where q.id = l.quote_id;
-SQL
 echo '== Done. Studio: http://127.0.0.1:54323'
