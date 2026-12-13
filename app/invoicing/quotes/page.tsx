@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import Link from 'next/link';
 
 import type { Client, Quote } from '@/types/database';
+import { QuoteRowActions } from '@/components/invoicing/QuoteRowActions';
 import { QuoteStatusBadge } from '@/components/invoicing/QuoteStatusBadge';
 import { Text } from '@/components/Text';
 import { Button } from '@/components/ui/button';
@@ -57,6 +58,7 @@ export default async function QuotesPage() {
               <TableHead>Status</TableHead>
               <TableHead>Issued</TableHead>
               <TableHead className='text-right'>Total</TableHead>
+              <TableHead className='w-12' />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -80,6 +82,14 @@ export default async function QuotesPage() {
                   {format(new Date(q.issue_date + 'T00:00:00'), 'MMM d, yyyy')}
                 </TableCell>
                 <TableCell className='text-right'>{money(q.total)}</TableCell>
+                <TableCell className='text-right'>
+                  <QuoteRowActions
+                    id={q.id}
+                    number={q.quote_number}
+                    status={q.status}
+                    recipientEmail={q.clients.email}
+                  />
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
