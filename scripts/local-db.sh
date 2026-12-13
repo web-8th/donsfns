@@ -73,4 +73,18 @@ for f in supabase/migrations/*.sql; do
 done
 
 psql_local -c "update public.clients set email = 'delivered+' || left(id::text, 8) || '@resend.dev'"
+# Same address in the sent snapshots, or every sent invoice shows "needs resend"
+# (the stale check compares the client's email with the one it was sent to)
+psql_local <<'SQL'
+update public.invoice_email_log l
+set snapshot = jsonb_set(l.snapshot, '{client,email}', to_jsonb(c.email)),
+    recipient_email = c.email
+from public.invoices i join public.clients c on c.id = i.client_id
+where i.id = l.invoice_id;
+update public.quote_email_log l
+set snapshot = jsonb_set(l.snapshot, '{client,email}', to_jsonb(c.email)),
+    recipient_email = c.email
+from public.quotes q join public.clients c on c.id = q.client_id
+where q.id = l.quote_id;
+SQL
 echo '== Done. Studio: http://127.0.0.1:54323'
