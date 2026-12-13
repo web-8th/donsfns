@@ -4,7 +4,13 @@ import { format } from 'date-fns';
 import { Download, FileText } from 'lucide-react';
 import { useState } from 'react';
 
-import type { InvoiceEmailLog, InvoiceSnapshot } from '@/types/database';
+import type {
+  InvoiceEmailLog,
+  InvoiceSnapshot,
+  QuoteEmailLog,
+  QuoteSnapshot,
+} from '@/types/database';
+import { qtyLabel, rateLabel } from '@/lib/invoicing/shared';
 import { Text } from '@/components/Text';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,21 +19,31 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Separator } from '@/components/ui/separator';
 import { toast } from 'sonner';
 
-export function SentHistory({ logs }: { logs: InvoiceEmailLog[] }) {
-  const [snapshot, setSnapshot] = useState<InvoiceSnapshot | null>(null);
+type Log = InvoiceEmailLog | QuoteEmailLog;
+type Snap = InvoiceSnapshot | QuoteSnapshot;
+
+/** Send history for an invoice or a quote: each send's snapshot and PDF. */
+export function SentHistory({
+  logs,
+  kind = 'invoice',
+}: {
+  logs: Log[];
+  kind?: 'invoice' | 'quote';
+}) {
+  const noun = kind === 'quote' ? 'Quote' : 'Invoice';
+  const [snapshot, setSnapshot] = useState<Snap | null>(null);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
-  function openSnapshot(log: InvoiceEmailLog) {
-    const snap = log.snapshot as unknown as InvoiceSnapshot;
-    setSnapshot(snap);
+  function openSnapshot(log: Log) {
+    setSnapshot(log.snapshot as Snap);
   }
 
-  async function downloadPdf(log: InvoiceEmailLog) {
+  async function downloadPdf(log: Log) {
     if (!log.pdf_path || downloadingId === log.id) return;
     setDownloadingId(log.id);
     try {
       const res = await fetch(
-        `/api/invoicing/invoices/${log.invoice_id}/pdf-url?pdf_path=${encodeURIComponent(log.pdf_path!)}`
+        `/api/invoicing/${kind}s/${'invoice_id' in log ? log.invoice_id : log.quote_id}/pdf-url?pdf_path=${encodeURIComponent(log.pdf_path!)}`
       );
       const { url, error } = await res.json();
       if (error || !url) {
@@ -43,8 +59,8 @@ export function SentHistory({ logs }: { logs: InvoiceEmailLog[] }) {
   if (logs.length === 0) {
     return (
       <Text size='sm' variant='muted'>
-        No sends yet. Use the <span className='font-bold'>Send Invoice</span> button above
-        to email this invoice.
+        No sends yet. Use the <span className='font-bold'>Send {noun}</span> button above
+        to email this {kind}.
       </Text>
     );
   }
@@ -101,7 +117,13 @@ export function SentHistory({ logs }: { logs: InvoiceEmailLog[] }) {
       <Dialog open={!!snapshot} onOpenChange={(o) => !o && setSnapshot(null)}>
         <DialogContent className='max-h-[80vh] overflow-y-auto'>
           <DialogHeader>
-            <DialogTitle>Invoice Snapshot — {snapshot?.invoice_number}</DialogTitle>
+            <DialogTitle>
+              {noun} Snapshot —{' '}
+              {snapshot &&
+                ('quote_number' in snapshot
+                  ? snapshot.quote_number
+                  : snapshot.invoice_number)}
+            </DialogTitle>
           </DialogHeader>
           {snapshot && (
             <div className='space-y-4'>
@@ -153,10 +175,10 @@ export function SentHistory({ logs }: { logs: InvoiceEmailLog[] }) {
                       {li.description}
                     </Text>
                     <Text as='span' size='sm' className='text-right'>
-                      {li.quantity}
+                      {qtyLabel(li)}
                     </Text>
                     <Text as='span' size='sm' className='text-right'>
-                      ${li.rate.toFixed(2)}
+                      {rateLabel(li)}
                     </Text>
                     <Text as='span' size='sm' className='text-right'>
                       ${li.amount.toFixed(2)}
@@ -176,7 +198,7 @@ export function SentHistory({ logs }: { logs: InvoiceEmailLog[] }) {
                 {snapshot.tax_rate > 0 && (
                   <div className='flex w-48 justify-between'>
                     <Text as='span' size='sm' variant='muted'>
-                      Tax ({(snapshot.tax_rate * 100).toFixed(0)}%)
+                      GST ({(snapshot.tax_rate * 100).toFixed(0)}%)
                     </Text>
                     <Text as='span' size='sm'>
                       ${snapshot.tax_amount.toFixed(2)}

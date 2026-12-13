@@ -1,6 +1,7 @@
 import type { LineItem } from '@/types/database';
 import { Text } from '@/components/Text';
 import { Separator } from '@/components/ui/separator';
+import { money, qtyLabel, rateLabel } from '@/lib/invoicing/shared';
 
 interface Props {
   line_items: LineItem[];
@@ -8,6 +9,7 @@ interface Props {
   tax_rate: number;
   tax_amount: number;
   total: number;
+  gst_exempt?: boolean;
 }
 
 export function LineItemsSummary({
@@ -16,6 +18,7 @@ export function LineItemsSummary({
   tax_rate,
   tax_amount,
   total,
+  gst_exempt,
 }: Props) {
   return (
     <>
@@ -48,10 +51,10 @@ export function LineItemsSummary({
                 {item.description}
               </Text>
               <Text as='span' size='sm' className='text-right'>
-                {item.quantity}
+                {qtyLabel(item)}
               </Text>
               <Text as='span' size='sm' className='text-right'>
-                ${item.rate.toFixed(2)}
+                {rateLabel(item)}
               </Text>
               <Text as='span' size='sm' className='text-right font-medium'>
                 ${item.amount.toFixed(2)}
@@ -72,13 +75,13 @@ export function LineItemsSummary({
               ${subtotal.toFixed(2)}
             </Text>
           </div>
-          {tax_rate > 0 && (
+          {(gst_exempt || tax_rate > 0) && (
             <div className='flex justify-between'>
               <Text as='span' size='sm' variant='muted'>
-                Tax ({(tax_rate * 100).toFixed(0)}%)
+                {gst_exempt ? 'GST' : `GST (${(tax_rate * 100).toFixed(0)}%)`}
               </Text>
               <Text as='span' size='sm'>
-                ${tax_amount.toFixed(2)}
+                {gst_exempt ? 'Exempt' : money(tax_amount)}
               </Text>
             </div>
           )}

@@ -1,0 +1,264 @@
+import { format } from 'date-fns';
+import { ChevronLeft, FileText, Info, Pencil } from 'lucide-react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+
+import type { Client, JobCostItem, Quote, QuoteEmailLog, Sketch } from '@/types/database';
+import { LineItemsSummary } from '@/components/invoicing/LineItemsSummary';
+import {
+  CopyQuoteLinkButton,
+  DeleteDraftQuoteButton,
+} from '@/components/invoicing/QuoteAdminActions';
+import { QuoteStatusBadge } from '@/components/invoicing/QuoteStatusBadge';
+import { SendInvoiceButton } from '@/components/invoicing/SendInvoiceButton';
+import { SentHistory } from '@/components/invoicing/SentHistory';
+import { Text } from '@/components/Text';
+import { Button } from '@/components/ui/button';
+import { computeIsStale } from '@/lib/invoicing/is-stale';
+import { signSketches } from '@/lib/invoicing/server';
+import { costPrice, money, round2 } from '@/lib/invoicing/shared';
+import { createAdminClient } from '@/utils/supabase/server-admin';
+
+const when = (iso: string) => format(new Date(iso), "MMM d, yyyy 'at' h:mm a");
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className='flex justify-between gap-4'>
+      <Text as='span' size='sm' variant='muted'>
+        {label}
+      </Text>
+      <Text as='span' size='sm' className='text-right'>
+        {children}
+      </Text>
+    </div>
+  );
+}
+
+function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className='space-y-1.5 rounded-md border p-4'>
+      <Text
+        as='p'
+        size='xs'
+        variant='muted'
+        className='mb-2 font-medium uppercase tracking-wide'
+      >
+        {title}
+      </Text>
+      {children}
+    </div>
+  );
+}
+
+export default async function QuoteDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const db = createAdminClient();
+  const [{ data: raw }, { data: logData }] = await Promise.all([
+    db
+      .from('quotes')
+      .select('*, clients(*), jobs(status, sketches, job_cost_items(*))')
+      .eq('id', id)
+      .single(),
+    db
+      .from('quote_email_log')
+      .select('*')
+      .eq('quote_id', id)
+      .order('sent_at', { ascending: false }),
+  ]);
+  if (!raw) notFound();
+
+  const quote = raw as unknown as Quote & {
+    clients: Client;
+    jobs: { status: string; sketches: Sketch[]; job_cost_items: JobCostItem[] };
+  };
+  const client = quote.clients;
+  const logs = (logData ?? []) as unknown as QuoteEmailLog[];
+  const latest = logs[0] ?? null;
+  const locked = quote.status === 'accepted' || quote.status === 'cancelled';
+  const isStale =
+    !locked &&
+    computeIsStale({ ...quote, sketches: quote.jobs.sketches }, latest?.snapshot ?? null);
+  const sketches = await signSketches(db, quote.jobs.sketches ?? []);
+  const costs = quote.jobs.job_cost_items ?? [];
+  const materialCost = round2(costs.reduce((s, c) => s + Number(c.cost), 0));
+
+  return (
+    <div className='space-y-4'>
+      <Button variant='outline' size='sm' asChild className='mb-2 w-full lg:w-auto'>
+        <Link href='/invoicing/quotes'>
+          <ChevronLeft />
+          Back to Quotes
+        </Link>
+      </Button>
+
+      {isStale && latest && (
+        <div
+          className='mx-auto flex max-w-4xl items-start gap-2 rounded-md border
+            border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900
+            dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-200'
+        >
+          <Info className='mt-0.5 h-4 w-4 shrink-0' />
+          <Text as='span' size='sm'>
+            This quote changed after it was sent on{' '}
+            <strong>{when(latest.sent_at)}</strong>. The client can&apos;t accept it until
+            you resend it.
+          </Text>
+        </div>
+      )}
+
+      <div className='mx-auto max-w-4xl space-y-8'>
+        <div className='flex flex-wrap items-start justify-between gap-4'>
+          <div>
+            <div className='flex items-center gap-3'>
+              <Text as='h2' variant='hd-lg' className='font-mono'>
+                {quote.quote_number}
+              </Text>
+              <QuoteStatusBadge status={quote.status} />
+            </div>
+            <Text variant='muted' size='sm' className='mt-1'>
+              Issued {format(new Date(quote.issue_date + 'T00:00:00'), 'MMMM d, yyyy')} ·
+              Job {quote.jobs.status.replace('_', ' ')}
+            </Text>
+          </div>
+          <div className='flex flex-wrap gap-2'>
+            {quote.status === 'draft' && (
+              <DeleteDraftQuoteButton quoteId={id} number={quote.quote_number} />
+            )}
+            {quote.status !== 'draft' && <CopyQuoteLinkButton token={quote.token} />}
+            {!locked && (
+              <>
+                <Button variant='outline' asChild>
+                  <Link href={`/invoicing/quotes/${id}/edit`}>
+                    <Pencil />
+                    Edit
+                  </Link>
+                </Button>
+                <SendInvoiceButton
+                  kind='quote'
+                  invoiceId={id}
+                  recipientEmail={client.email}
+                  invoiceNumber={quote.quote_number}
+                  status={quote.status}
+                />
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className='grid gap-6 sm:grid-cols-2'>
+          <Panel title='Quote For'>
+            <Text as='p' size='sm' className='font-semibold'>
+              {client.name}
+              {client.gst_exempt && ' (GST exempt)'}
+            </Text>
+            {[client.address, client.email, client.phone].filter(Boolean).map((v) => (
+              <Text key={v} as='p' size='sm' variant='muted'>
+                {v}
+              </Text>
+            ))}
+          </Panel>
+          <Panel title='Activity'>
+            <Row label='Sent'>
+              {latest ? `${when(latest.sent_at)} (${logs.length}×)` : 'Not sent yet'}
+            </Row>
+            {quote.expires_at && !locked && (
+              <Row label='Expires'>{when(quote.expires_at)}</Row>
+            )}
+            {quote.viewed_at && <Row label='First viewed'>{when(quote.viewed_at)}</Row>}
+            {quote.accepted_at && (
+              <Row label='Accepted'>
+                {when(quote.accepted_at)} by {quote.signature_name}
+              </Row>
+            )}
+            {quote.status === 'declined' && quote.declined_at && (
+              <>
+                <Row label='Declined'>{when(quote.declined_at)}</Row>
+                <Row label='Reason'>{quote.decline_reason}</Row>
+                {quote.decline_note && <Row label='Note'>{quote.decline_note}</Row>}
+              </>
+            )}
+          </Panel>
+        </div>
+
+        <div className='space-y-4'>
+          <LineItemsSummary {...(quote.accepted_snapshot ?? quote)} />
+        </div>
+
+        {quote.notes && (
+          <Panel title='Notes'>
+            <Text as='p' size='sm' className='whitespace-pre-wrap'>
+              {quote.notes}
+            </Text>
+          </Panel>
+        )}
+
+        {sketches.length > 0 && (
+          <Panel title='Fence sketch'>
+            <div className='grid grid-cols-2 gap-3 sm:grid-cols-3'>
+              {sketches.map((s) =>
+                s.type.startsWith('image/') ? (
+                  <a key={s.path} href={s.url} target='_blank' rel='noreferrer'>
+                    <div className='relative h-40 w-full'>
+                      <Image
+                        src={s.url}
+                        alt={`Fence sketch ${s.name}`}
+                        fill
+                        unoptimized
+                        sizes='300px'
+                        className='rounded object-cover'
+                      />
+                    </div>
+                  </a>
+                ) : (
+                  <a
+                    key={s.path}
+                    href={s.url}
+                    target='_blank'
+                    rel='noreferrer'
+                    className='flex h-40 flex-col items-center justify-center gap-2
+                      rounded border'
+                  >
+                    <FileText className='size-8 text-muted-foreground' />
+                    <Text size='xs'>{s.name}</Text>
+                  </a>
+                )
+              )}
+            </div>
+          </Panel>
+        )}
+
+        {costs.length > 0 && (
+          <Panel title='Cost sheet (private)'>
+            {costs.map((c, i) => (
+              <Row
+                key={i}
+                label={`${c.description}${c.supplier ? ` · ${c.supplier}` : ''}`}
+              >
+                {money(c.cost)} → {money(costPrice(c))}
+              </Row>
+            ))}
+            <div className='border-t pt-1.5'>
+              <Row label='Materials cost'>{money(materialCost)}</Row>
+              <Row label='Quote subtotal'>{money(quote.subtotal)}</Row>
+              <Row label='Over materials cost'>
+                {money(round2(quote.subtotal - materialCost))}
+              </Row>
+            </div>
+          </Panel>
+        )}
+
+        <div>
+          <Text as='h3' variant='hd-sm' className='mb-4'>
+            Send History
+          </Text>
+          <SentHistory logs={logs} kind='quote' />
+        </div>
+      </div>
+    </div>
+  );
+}

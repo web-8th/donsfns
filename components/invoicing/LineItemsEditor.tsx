@@ -8,24 +8,91 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/Text';
-import { computeTotals } from '@/lib/invoicing/shared';
+import { computeTotals, money, round2 } from '@/lib/invoicing/shared';
 
 export const lineItemSchema = z.object({
   description: z.string().min(1, 'Required'),
-  quantity: z.number().positive('Must be > 0'),
-  rate: z.number().min(0, 'Must be ≥ 0'),
+  quantity: z.number().min(0, 'Must be ≥ 0'),
+  // Negative allowed for discounts and credits
+  rate: z.number(),
   amount: z.number(),
+  length_in: z.number().int().positive().nullable(),
+  hide_rate: z.boolean(),
 });
+
+export type LineItemValues = z.infer<typeof lineItemSchema>;
 
 /** The fields this editor reads; the host form may have more. */
 export interface LineItemsFormValues {
-  line_items: z.infer<typeof lineItemSchema>[];
+  line_items: LineItemValues[];
   tax_rate: number;
+  gst_exempt: boolean;
 }
 
-/** Line item table + totals, shared by the invoice and quote forms. */
+export const blankLine: LineItemValues = {
+  description: '',
+  quantity: 1,
+  rate: 0,
+  amount: 0,
+  length_in: null,
+  hide_rate: false,
+};
+
+type Mode = 'qty' | 'feet' | 'lump';
+const modeOf = (li: Pick<LineItemValues, 'length_in' | 'hide_rate'>): Mode =>
+  li.length_in ? 'feet' : li.hide_rate ? 'lump' : 'qty';
+
+/** Uncontrolled number input: lets Don clear and retype without a forced 0. */
+function NumberCell({
+  value,
+  onValue,
+  label,
+  step = '1',
+  min,
+  fallback = 0,
+}: {
+  value: number;
+  onValue: (n: number) => void;
+  label: string;
+  step?: string;
+  min?: string;
+  fallback?: number;
+}) {
+  return (
+    <Input
+      type='number'
+      step={step}
+      min={min}
+      aria-label={label}
+      defaultValue={Number.isFinite(value) ? value : fallback}
+      onChange={(e) => {
+        const n = parseFloat(e.target.value);
+        if (!isNaN(n)) onValue(n);
+      }}
+      onBlur={(e) => {
+        const n = parseFloat(e.target.value);
+        const v = isNaN(n) ? fallback : n;
+        onValue(v);
+        e.target.value = String(v);
+      }}
+      className='h-8 border-0 px-1 text-right shadow-none focus-visible:ring-0'
+    />
+  );
+}
+
+/**
+ * Line item table + totals, shared by the invoice and quote forms.
+ * Lines are by quantity, per foot (feet + inches, stored as whole inches), or lump sum.
+ */
 export function LineItemsEditor({ form }: { form: UseFormReturn<LineItemsFormValues> }) {
   const { fields, append, remove } = useFieldArray({
     control: form.control,
@@ -34,22 +101,34 @@ export function LineItemsEditor({ form }: { form: UseFormReturn<LineItemsFormVal
 
   const lineItems = useWatch({ control: form.control, name: 'line_items' });
   const taxRatePct = useWatch({ control: form.control, name: 'tax_rate' });
-  const {
-    subtotal,
-    tax_amount: taxAmount,
-    total,
-  } = computeTotals(lineItems ?? [], (taxRatePct ?? 0) / 100);
+  const gstExempt = useWatch({ control: form.control, name: 'gst_exempt' });
+  const { subtotal, tax_amount, total } = computeTotals(
+    lineItems ?? [],
+    gstExempt ? 0 : (taxRatePct ?? 0) / 100
+  );
 
   useEffect(() => {
     lineItems?.forEach((item, i) => {
-      const qty = Number(item.quantity) || 0;
-      const rate = Number(item.rate) || 0;
-      const computed = Math.round(qty * rate * 100) / 100;
-      if (computed !== item.amount) {
-        form.setValue(`line_items.${i}.amount`, computed, { shouldValidate: false });
+      const mode = modeOf(item);
+      const qty =
+        mode === 'feet'
+          ? item.length_in! / 12
+          : mode === 'lump'
+            ? 1
+            : Number(item.quantity);
+      const amount = round2((qty || 0) * (Number(item.rate) || 0));
+      if (qty !== item.quantity) form.setValue(`line_items.${i}.quantity`, qty);
+      if (amount !== item.amount) {
+        form.setValue(`line_items.${i}.amount`, amount, { shouldValidate: false });
       }
     });
   }, [lineItems, form]);
+
+  function setMode(i: number, mode: Mode) {
+    form.setValue(`line_items.${i}.length_in`, mode === 'feet' ? 12 : null);
+    form.setValue(`line_items.${i}.hide_rate`, mode === 'lump');
+    if (mode === 'qty') form.setValue(`line_items.${i}.quantity`, 1);
+  }
 
   const lineItemErrors = form.formState.errors.line_items;
   const lineItemArrayError =
@@ -70,7 +149,7 @@ export function LineItemsEditor({ form }: { form: UseFormReturn<LineItemsFormVal
             type='button'
             variant='outline'
             size='sm'
-            onClick={() => append({ description: '', quantity: 1, rate: 0, amount: 0 })}
+            onClick={() => append(blankLine)}
           >
             <Plus className='h-3.5 w-3.5' />
             Add Row
@@ -78,129 +157,161 @@ export function LineItemsEditor({ form }: { form: UseFormReturn<LineItemsFormVal
         </div>
 
         <div className='overflow-x-auto border'>
-          <div className='min-w-[540px]'>
+          <div className='min-w-[720px]'>
             <div
-              className='grid grid-cols-[3fr_1fr_1.5fr_1.5fr_40px] gap-px bg-border
-                text-xs font-medium uppercase tracking-wide text-muted-foreground'
+              className='grid grid-cols-[3fr_1.3fr_1.6fr_1.5fr_1.3fr_40px] gap-px
+                bg-border text-xs font-medium uppercase tracking-wide
+                text-muted-foreground'
             >
-              {['Description', 'Qty', 'Rate', 'Amount', ''].map((h) => (
+              {['Description', 'Type', 'Qty / Length', 'Rate', 'Amount', ''].map((h) => (
                 <div key={h} className='bg-muted/50 px-3 py-2'>
                   {h}
                 </div>
               ))}
             </div>
 
-            {fields.map((field, i) => (
-              <div
-                key={field.id}
-                className='grid grid-cols-[3fr_1fr_1.5fr_1.5fr_40px] gap-px bg-border'
-              >
-                <div className='bg-background px-2 py-1.5'>
-                  <FormField
-                    control={form.control}
-                    name={`line_items.${i}.description`}
-                    render={({ field }) => (
-                      <FormItem className='space-y-1'>
-                        <FormControl>
-                          <Input
-                            {...field}
-                            placeholder='Description'
-                            className='h-8 border-0 px-1 shadow-none focus-visible:ring-0'
-                          />
-                        </FormControl>
-                        <FormMessage className='px-1 text-xs' />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-                <div className='bg-background px-2 py-1.5'>
-                  <FormField
-                    control={form.control}
-                    name={`line_items.${i}.quantity`}
-                    render={({ field }) => (
-                      <FormItem className='space-y-1'>
-                        <FormControl>
-                          <Input
-                            type='number'
-                            step='1'
-                            min='1'
-                            defaultValue={field.value || 1}
-                            onChange={(e) => {
-                              const n = parseFloat(e.target.value);
-                              if (!isNaN(n)) field.onChange(n);
-                            }}
-                            onBlur={(e) => {
-                              const n = parseFloat(e.target.value) || 1;
-                              field.onChange(n);
-                              e.target.value = String(n);
-                              field.onBlur();
-                            }}
-                            name={field.name}
-                            className='h-8 border-0 px-1 text-right shadow-none
-                              focus-visible:ring-0'
-                          />
-                        </FormControl>
-                        <FormMessage className='px-1 text-xs' />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-                <div className='bg-background px-2 py-1.5'>
-                  <FormField
-                    control={form.control}
-                    name={`line_items.${i}.rate`}
-                    render={({ field }) => (
-                      <FormItem className='space-y-1'>
-                        <FormControl>
-                          <Input
-                            type='number'
-                            step='1'
-                            min='0'
-                            defaultValue={field.value ?? 0}
-                            onChange={(e) => {
-                              const n = parseFloat(e.target.value);
-                              if (!isNaN(n)) field.onChange(n);
-                            }}
-                            onBlur={(e) => {
-                              const n = parseFloat(e.target.value) || 0;
-                              field.onChange(n);
-                              e.target.value = String(n);
-                              field.onBlur();
-                            }}
-                            name={field.name}
-                            className='h-8 border-0 px-1 text-right shadow-none
-                              focus-visible:ring-0'
-                          />
-                        </FormControl>
-                        <FormMessage className='px-1 text-xs' />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-                <div className='bg-background px-2 py-1.5'>
-                  <Text
-                    as='p'
-                    size='sm'
-                    variant='muted'
-                    className='flex h-8 items-center justify-end pr-1'
+            {fields.map((field, i) => {
+              const item = lineItems?.[i] ?? blankLine;
+              const mode = modeOf(item);
+              const len = item.length_in ?? 0;
+              return (
+                <div
+                  key={field.id}
+                  className='grid grid-cols-[3fr_1.3fr_1.6fr_1.5fr_1.3fr_40px] gap-px
+                    bg-border'
+                >
+                  <div className='bg-background px-2 py-1.5'>
+                    <FormField
+                      control={form.control}
+                      name={`line_items.${i}.description`}
+                      render={({ field }) => (
+                        <FormItem className='space-y-1'>
+                          <FormControl>
+                            <Input
+                              {...field}
+                              placeholder='Description'
+                              className='h-8 border-0 px-1 shadow-none
+                                focus-visible:ring-0'
+                            />
+                          </FormControl>
+                          <FormMessage className='px-1 text-xs' />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  <div className='bg-background px-2 py-1.5'>
+                    <Select value={mode} onValueChange={(v) => setMode(i, v as Mode)}>
+                      <SelectTrigger
+                        aria-label='Line type'
+                        className='h-8 w-full border-0 shadow-none'
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value='qty'>Quantity</SelectItem>
+                        <SelectItem value='feet'>Per foot</SelectItem>
+                        <SelectItem value='lump'>Lump sum</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {/* keyed by mode so the uncontrolled inputs reset when the type changes */}
+                  <div
+                    key={`${field.id}-${mode}`}
+                    className='flex items-center gap-1 bg-background px-2 py-1.5'
                   >
-                    ${(lineItems?.[i]?.amount ?? 0).toFixed(2)}
-                  </Text>
-                </div>
-                <div className='flex items-center justify-center bg-background'>
-                  <Button
-                    disabled={fields.length === 1}
-                    type='button'
-                    variant='outline'
-                    size='icon'
-                    className='h-7 w-7 text-muted-foreground hover:text-destructive'
-                    onClick={() => remove(i)}
+                    {mode === 'qty' && (
+                      <NumberCell
+                        label='Quantity'
+                        value={item.quantity}
+                        min='0'
+                        fallback={1}
+                        onValue={(n) => form.setValue(`line_items.${i}.quantity`, n)}
+                      />
+                    )}
+                    {mode === 'feet' && (
+                      <>
+                        <NumberCell
+                          label='Feet'
+                          value={Math.floor(len / 12)}
+                          min='0'
+                          onValue={(n) =>
+                            form.setValue(
+                              `line_items.${i}.length_in`,
+                              Math.max(1, Math.round(n) * 12 + (len % 12))
+                            )
+                          }
+                        />
+                        <Text as='span' size='xs' variant='muted'>
+                          ft
+                        </Text>
+                        <NumberCell
+                          label='Inches'
+                          value={len % 12}
+                          min='0'
+                          onValue={(n) =>
+                            form.setValue(
+                              `line_items.${i}.length_in`,
+                              Math.max(
+                                1,
+                                Math.floor(len / 12) * 12 +
+                                  Math.min(11, Math.max(0, Math.round(n)))
+                              )
+                            )
+                          }
+                        />
+                        <Text as='span' size='xs' variant='muted'>
+                          in
+                        </Text>
+                      </>
+                    )}
+                    {mode === 'lump' && (
+                      <Text as='span' size='xs' variant='muted' className='px-1'>
+                        Amount only
+                      </Text>
+                    )}
+                  </div>
+                  <div
+                    key={`${field.id}-${mode}-rate`}
+                    className='flex items-center gap-1 bg-background px-2 py-1.5'
                   >
-                    <X className='h-3.5 w-3.5' />
-                  </Button>
+                    <NumberCell
+                      label={mode === 'lump' ? 'Amount' : 'Rate'}
+                      value={item.rate}
+                      step='0.01'
+                      onValue={(n) => form.setValue(`line_items.${i}.rate`, n)}
+                    />
+                    {mode === 'feet' && (
+                      <Text as='span' size='xs' variant='muted'>
+                        /ft
+                      </Text>
+                    )}
+                  </div>
+                  <div className='bg-background px-2 py-1.5'>
+                    <Text
+                      as='p'
+                      size='sm'
+                      variant='muted'
+                      className='flex h-8 items-center justify-end pr-1'
+                    >
+                      {money(item.amount ?? 0)}
+                    </Text>
+                  </div>
+                  <div className='flex items-center justify-center bg-background'>
+                    <Button
+                      disabled={fields.length === 1}
+                      type='button'
+                      variant='outline'
+                      size='icon'
+                      aria-label='Remove line'
+                      className='h-7 w-7 text-muted-foreground hover:text-destructive'
+                      onClick={() => remove(i)}
+                    >
+                      <X className='h-3.5 w-3.5' />
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
@@ -213,18 +324,30 @@ export function LineItemsEditor({ form }: { form: UseFormReturn<LineItemsFormVal
 
       <div className='flex justify-end'>
         <div className='w-64 space-y-2 rounded-md border p-4'>
-          <div className='flex justify-between text-sm'>
-            <span className='text-muted-foreground'>Subtotal</span>
-            <span>${subtotal.toFixed(2)}</span>
+          <div className='flex justify-between'>
+            <Text as='span' size='sm' variant='muted'>
+              Subtotal
+            </Text>
+            <Text as='span' size='sm'>
+              {money(subtotal)}
+            </Text>
           </div>
-          <div className='flex justify-between text-sm'>
-            <span className='text-muted-foreground'>Tax ({taxRatePct ?? 0}%)</span>
-            <span>${taxAmount.toFixed(2)}</span>
+          <div className='flex justify-between'>
+            <Text as='span' size='sm' variant='muted'>
+              {gstExempt ? 'GST (exempt)' : `GST (${taxRatePct ?? 0}%)`}
+            </Text>
+            <Text as='span' size='sm'>
+              {money(tax_amount)}
+            </Text>
           </div>
           <Separator />
           <div className='flex justify-between font-semibold'>
-            <span>Total</span>
-            <span>${total.toFixed(2)}</span>
+            <Text as='span' size='sm'>
+              Total
+            </Text>
+            <Text as='span' size='sm'>
+              {money(total)}
+            </Text>
           </div>
         </div>
       </div>

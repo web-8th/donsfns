@@ -43,6 +43,7 @@ export async function PATCH(
       tax_amount: body.tax_amount,
       total: body.total,
       notes: body.notes ?? null,
+      gst_exempt: !!body.gst_exempt,
       updated_at: new Date().toISOString(),
     })
     .eq('id', id)

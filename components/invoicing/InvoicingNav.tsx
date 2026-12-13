@@ -7,8 +7,10 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 
 const links = [
+  { href: '/invoicing/quotes', label: 'Quotes' },
   { href: '/invoicing/invoices', label: 'Invoices' },
   { href: '/invoicing/clients', label: 'Clients' },
+  { href: '/invoicing/settings', label: 'Settings' },
 ];
 
 export function InvoicingNav() {

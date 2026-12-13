@@ -32,8 +32,9 @@ interface Props {
   invoiceId: string;
   recipientEmail: string;
   invoiceNumber: string;
-  status: 'draft' | 'sent';
+  status: string;
   onError?: (msg: string) => void;
+  kind?: 'invoice' | 'quote';
 }
 
 export function SendInvoiceButton({
@@ -42,7 +43,10 @@ export function SendInvoiceButton({
   invoiceNumber,
   status,
   onError,
+  kind = 'invoice',
 }: Props) {
+  const noun = kind === 'quote' ? 'Quote' : 'Invoice';
+  const resend = status !== 'draft';
   const router = useRouter();
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
@@ -53,18 +57,23 @@ export function SendInvoiceButton({
     setConfirmOpen(false);
     setPhase('sending');
     startTransition(async () => {
-      const res = await fetch(`/api/invoicing/invoices/${invoiceId}/send`, {
+      const res = await fetch(`/api/invoicing/${kind}s/${invoiceId}/send`, {
         method: 'POST',
       });
       const result = await res.json();
       if (result.error) {
         setPhase('idle');
-        onError?.('Something went wrong. Please try again or refresh.');
-        toast.error('Something went wrong. Please try again or refresh.');
+        // 400s carry a message Don can act on (e.g. missing GST number)
+        const msg =
+          res.status === 400
+            ? result.error
+            : 'Something went wrong. Please try again or refresh.';
+        onError?.(msg);
+        toast.error(msg);
       } else {
         setPhase('sent');
         router.refresh();
-        toast.success(`Invoice ${invoiceNumber} sent to ${recipientEmail}.`);
+        toast.success(`${noun} ${invoiceNumber} sent to ${recipientEmail}.`);
       }
     });
   }
@@ -75,18 +84,21 @@ export function SendInvoiceButton({
         <AlertDialogTrigger asChild>
           <Button disabled={isPending}>
             <Send />
-            {status === 'sent' ? 'Resend Invoice' : 'Send Invoice'}
+            {resend ? `Resend ${noun}` : `Send ${noun}`}
           </Button>
         </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {status === 'sent' ? 'Resend invoice?' : 'Send invoice?'}
+              {resend ? `Resend ${kind}?` : `Send ${kind}?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               This will generate a PDF of <strong>{invoiceNumber}</strong> and email it to{' '}
-              <strong>{recipientEmail}</strong>.
-              {status === 'sent' &&
+              <strong>{recipientEmail}</strong>
+              {kind === 'quote'
+                ? ' with a link to accept it online. The quote is valid for 30 days from today.'
+                : '.'}
+              {resend &&
                 ' A new email log entry will be created — the previous send history is preserved.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -110,12 +122,12 @@ export function SendInvoiceButton({
         >
           <DialogHeader>
             <DialogTitle className='text-center'>
-              {phase === 'sent' ? `Invoice ${invoiceNumber} Sent.` : 'Sending invoice…'}
+              {phase === 'sent' ? `${noun} ${invoiceNumber} Sent.` : `Sending ${kind}…`}
             </DialogTitle>
             <DialogDescription className='text-center'>
               {phase === 'sent'
-                ? `Invoice ${invoiceNumber} has been sent to ${recipientEmail}.`
-                : 'Please wait while we send your invoice.'}
+                ? `${noun} ${invoiceNumber} has been sent to ${recipientEmail}.`
+                : `Please wait while we send your ${kind}.`}
             </DialogDescription>
           </DialogHeader>
           {phase === 'sent' ? (

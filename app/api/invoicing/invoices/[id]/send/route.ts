@@ -1,4 +1,4 @@
-import { type DocumentProps } from '@react-pdf/renderer';
+import { renderToBuffer, type DocumentProps } from '@react-pdf/renderer';
 import { createElement, type ReactElement } from 'react';
 
 import { revalidatePath } from 'next/cache';
@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { InvoicePDF } from '@/components/invoicing/InvoicePDF';
 import { buildInvoiceEmailHtml } from '@/lib/invoicing/email';
 import { sendDocument } from '@/lib/invoicing/send-document';
+import { businessInfo, getSettings, GST_NUMBER_MISSING } from '@/lib/invoicing/server';
 import type { Client, Invoice, InvoiceSnapshot, LineItem } from '@/types/database';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
@@ -34,6 +35,11 @@ export async function POST(
   const client = invoice.clients;
   const lineItems = invoice.line_items as unknown as LineItem[];
 
+  const settings = await getSettings(supabase);
+  if (invoice.tax_rate > 0 && !settings.gst_number) {
+    return NextResponse.json({ error: GST_NUMBER_MISSING }, { status: 400 });
+  }
+
   const snapshot: InvoiceSnapshot = {
     invoice_number: invoice.invoice_number,
     issue_date: invoice.issue_date,
@@ -43,6 +49,8 @@ export async function POST(
     total: invoice.total,
     notes: invoice.notes,
     line_items: lineItems,
+    gst_exempt: invoice.gst_exempt,
+    business: businessInfo(settings),
     client: {
       name: client.name,
       email: client.email,
@@ -53,7 +61,10 @@ export async function POST(
 
   const now = new Date().toISOString();
   const result = await sendDocument({
-    pdf: createElement(InvoicePDF, { snapshot }) as ReactElement<DocumentProps>,
+    renderPdf: () =>
+      renderToBuffer(
+        createElement(InvoicePDF, { snapshot }) as ReactElement<DocumentProps>
+      ),
     bucket: 'donsfns_invoices',
     filePath: `invoices/${invoice.invoice_number}_${Date.now()}.pdf`,
     to: client.email,

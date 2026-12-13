@@ -1,7 +1,5 @@
 // Shared send/resend for documents (invoices now, quotes next): render the PDF,
 // store it, email it, and write the email log row with the snapshot.
-import { renderToBuffer, type DocumentProps } from '@react-pdf/renderer';
-import type { ReactElement } from 'react';
 import { Resend } from 'resend';
 
 import { createAdminClient } from '@/utils/supabase/server-admin';
@@ -9,7 +7,7 @@ import { createAdminClient } from '@/utils/supabase/server-admin';
 type LogTable = 'invoice_email_log' | 'quote_email_log';
 
 export async function sendDocument(opts: {
-  pdf: ReactElement<DocumentProps>;
+  renderPdf: () => Promise<Buffer>;
   bucket: string;
   filePath: string;
   to: string;
@@ -21,7 +19,7 @@ export async function sendDocument(opts: {
 }): Promise<{ error: string } | { error: null; messageId: string | null }> {
   let pdf: Buffer;
   try {
-    pdf = await renderToBuffer(opts.pdf);
+    pdf = await opts.renderPdf();
   } catch (e) {
     return { error: `PDF generation failed: ${(e as Error).message}` };
   }
