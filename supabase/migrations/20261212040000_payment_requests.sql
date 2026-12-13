@@ -32,6 +32,5 @@ create table public.email_log (
   sent_at timestamptz not null default now()
 );
 create index email_log_job_id_idx on public.email_log (job_id, sent_at desc);
-create index payments_quote_id_idx on public.payments (quote_id);
 
 alter table public.email_log enable row level security;
