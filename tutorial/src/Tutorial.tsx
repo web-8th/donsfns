@@ -386,23 +386,21 @@ const Caption: React.FC<{ seg: Segment; t: number }> = ({ seg, t }) => {
       <div
         style={{
           maxWidth: 1500,
-          padding: '20px 36px',
-          borderRadius: 18,
-          background: 'rgba(30, 24, 18, 0.86)',
           color: '#fff',
-          fontSize: 44,
+          fontSize: 30,
           lineHeight: 1.35,
-          fontWeight: 500,
+          fontWeight: 700,
           textAlign: 'center',
           opacity,
-          boxShadow: '0 10px 40px rgba(0,0,0,0.35)',
+          WebkitTextStroke: '1px rgba(0,0,0,0.9)',
+          letterSpacing: 0.4,
+          paintOrder: 'stroke fill',
+          textShadow:
+            '0 0 3px rgba(0,0,0,0.9), 0 0 6px rgba(0,0,0,0.7), 0 1px 10px rgba(0,0,0,0.5)',
         }}
       >
         {seg.voice.words.map((w, i) => (
-          <span
-            key={i}
-            style={{ color: local >= w.start ? '#fff' : 'rgba(255,255,255,0.55)' }}
-          >
+          <span key={i} style={{ opacity: local >= w.start ? 1 : 0.5 }}>
             {w.text}{' '}
           </span>
         ))}
