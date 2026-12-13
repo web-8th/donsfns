@@ -1,0 +1,11 @@
+node_modules/
+# Generated: recordings, voiceover, renders, the schema copy
+public/rec/
+public/voice/
+out/
+demo/
+# Signed-in browser profiles for the demo Gmail inboxes
+.profiles/
+# Supabase CLI state for the demo stack (includes generated secrets)
+supabase/.temp/
+supabase/.branches/

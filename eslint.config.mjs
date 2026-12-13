@@ -15,6 +15,9 @@ const eslintConfig = defineConfig([
     // shadcn/ui components are generated and updated via the shadcn CLI
     'components/ui/**',
     'hooks/use-mobile.ts',
+    // Remotion tutorial package and its demo build
+    'tutorial/**',
+    '.next-demo/**',
   ]),
 ]);
 
