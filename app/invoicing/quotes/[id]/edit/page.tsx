@@ -2,7 +2,7 @@ import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 
-import type { Client, JobCostItem, Quote, Sketch } from '@/types/database';
+import type { Client, JobCostItem, Quote, Sketch, Supplier } from '@/types/database';
 import { InvoiceForm } from '@/components/invoicing/InvoiceForm';
 import { Text } from '@/components/Text';
 import { Button } from '@/components/ui/button';
@@ -29,7 +29,10 @@ export default async function EditQuotePage({
     redirect(`/invoicing/quotes/${id}`);
   }
 
-  const { data: clients } = await db.from('clients').select('*').order('name');
+  const [{ data: clients }, { data: suppliers }] = await Promise.all([
+    db.from('clients').select('*').order('name'),
+    db.from('suppliers').select('*').order('name'),
+  ]);
   const { count: parties } = await db
     .from('quotes')
     .select('id', { count: 'exact', head: true })
@@ -71,6 +74,7 @@ export default async function EditQuotePage({
           sketches={sketches}
           sketchPreviews={previews}
           costItems={costItems}
+          suppliers={(suppliers ?? []) as Supplier[]}
         />
       </div>
     </>

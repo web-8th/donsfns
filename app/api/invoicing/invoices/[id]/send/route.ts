@@ -11,10 +11,10 @@ import {
   businessInfo,
   etransferEmail,
   getSettings,
-  GST_NUMBER_MISSING,
   logEmail,
   paidToward,
 } from '@/lib/invoicing/server';
+import { GST_NUMBER_MISSING } from '@/lib/invoicing/shared';
 import type { Client, Invoice, InvoiceSnapshot, LineItem } from '@/types/database';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 

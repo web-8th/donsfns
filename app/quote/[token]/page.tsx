@@ -1,12 +1,12 @@
 import { format } from 'date-fns';
-import { Download, FileText } from 'lucide-react';
+import { Download } from 'lucide-react';
 import type { Metadata } from 'next';
-import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { after } from 'next/server';
 
 import { LineItemsSummary } from '@/components/invoicing/LineItemsSummary';
 import { QuoteResponse } from '@/components/quote/QuoteResponse';
+import { SketchGallery } from '@/components/quote/SketchGallery';
 import { Text } from '@/components/Text';
 import { Button } from '@/components/ui/button';
 import { getPublicQuote } from '@/lib/invoicing/public-quote';
@@ -121,36 +121,14 @@ export default async function PublicQuotePage({
           <Text size='sm' variant='muted' className='mb-3'>
             Please check the fence line. Accepting this quote approves the sketch.
           </Text>
-          <div className='grid gap-4 sm:grid-cols-2'>
-            {quote.sketches.map((sk) =>
-              sk.type.startsWith('image/') ? (
-                <a key={sk.path} href={sk.url} target='_blank' rel='noreferrer'>
-                  <div className='relative aspect-4/3 w-full'>
-                    <Image
-                      src={sk.url}
-                      alt={`Fence sketch for quote ${s.quote_number}`}
-                      fill
-                      unoptimized
-                      sizes='(min-width: 640px) 50vw, 100vw'
-                      className='rounded object-contain'
-                    />
-                  </div>
-                </a>
-              ) : (
-                <a
-                  key={sk.path}
-                  href={sk.url}
-                  target='_blank'
-                  rel='noreferrer'
-                  className='flex aspect-4/3 flex-col items-center justify-center gap-2
-                    rounded border'
-                >
-                  <FileText className='size-8 text-muted-foreground' />
-                  <Text size='sm'>{sk.name}</Text>
-                </a>
-              )
-            )}
-          </div>
+          <SketchGallery
+            sketches={quote.sketches}
+            className='grid gap-4 sm:grid-cols-2'
+            tileClassName='aspect-4/3'
+            imageClassName='object-contain'
+            sizes='(min-width: 640px) 50vw, 100vw'
+            altPrefix={`Fence sketch for quote ${s.quote_number}:`}
+          />
         </Section>
       )}
 
@@ -172,7 +150,6 @@ export default async function PublicQuotePage({
         canRespond={quote.canRespond}
         isExpired={quote.isExpired}
         isStale={quote.isStale}
-        total={s.total}
         depositAmount={s.deposit_amount}
         depositDue={quote.depositDue}
         etransferEmail={quote.etransferEmail}

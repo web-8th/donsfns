@@ -8,11 +8,10 @@ import {
   ETRANSFER_MISSING,
   etransferEmail,
   getSettings,
-  GST_NUMBER_MISSING,
   QUOTES_BUCKET,
   renderQuotePdf,
 } from '@/lib/invoicing/server';
-import { QUOTE_EXPIRY_DAYS } from '@/lib/invoicing/shared';
+import { GST_NUMBER_MISSING, QUOTE_EXPIRY_DAYS } from '@/lib/invoicing/shared';
 import type { Client, Quote, Sketch } from '@/types/database';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 

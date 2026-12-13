@@ -27,6 +27,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { GstNumberDialog } from '@/components/invoicing/GstNumberDialog';
+import { GST_NUMBER_MISSING } from '@/lib/invoicing/shared';
 
 interface Props {
   invoiceId: string;
@@ -52,6 +54,7 @@ export function SendInvoiceButton({
   const [isPending, startTransition] = useTransition();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [phase, setPhase] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [gstOpen, setGstOpen] = useState(false);
 
   function handleSend() {
     setConfirmOpen(false);
@@ -63,7 +66,11 @@ export function SendInvoiceButton({
       const result = await res.json();
       if (result.error) {
         setPhase('idle');
-        // 400s carry a message Don can act on (e.g. missing GST number)
+        if (result.error === GST_NUMBER_MISSING) {
+          setGstOpen(true);
+          return;
+        }
+        // 400s carry a message Don can act on
         const msg =
           res.status === 400
             ? result.error
@@ -142,6 +149,8 @@ export function SendInvoiceButton({
           )}
         </DialogContent>
       </Dialog>
+
+      <GstNumberDialog open={gstOpen} onOpenChange={setGstOpen} />
     </>
   );
 }

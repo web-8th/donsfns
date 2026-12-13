@@ -74,7 +74,8 @@ export function SplitPanel({
       ...parties.map((p) => ({
         quote_id: p.quote_id,
         client_id: p.client_id,
-        value: toValue(p.share_rate),
+        // A first split starts as an even 50/50 with the new neighbour
+        value: extra && parties.length === 1 ? extra.value : toValue(p.share_rate),
       })),
       ...(extra ? [extra] : []),
     ]);
@@ -109,21 +110,15 @@ export function SplitPanel({
 
   return (
     <div className='space-y-3 rounded-md border p-4'>
-      <div className='flex flex-wrap items-start justify-between gap-3'>
+      <div className='flex flex-wrap items-center justify-between gap-3'>
         <div>
-          <Text
-            as='p'
-            size='xs'
-            variant='muted'
-            className='font-medium uppercase tracking-wide'
-          >
-            Shared fence
-          </Text>
-          <Text as='p' size='sm' className='mt-1'>
-            {split
-              ? `Split between ${parties.length} clients · ${accepted} of ${parties.length} accepted`
-              : 'One client pays for the whole job.'}
-          </Text>
+          <Text variant='hd-sm'>Share fence cost</Text>
+          {split && (
+            <Text as='p' size='sm' className='mt-1'>
+              Split between {parties.length} clients · {accepted} of {parties.length}{' '}
+              accepted
+            </Text>
+          )}
         </div>
         {!locked && !editing && (
           <Button
@@ -185,8 +180,8 @@ export function SplitPanel({
         <div className='space-y-3'>
           <div className='flex items-center justify-between gap-3'>
             <Text size='sm' variant='muted'>
-              Job subtotal {money(jobSubtotal)} before GST. Parties whose share changes
-              must re-sign.
+              Job subtotal{' '}
+              <span className='font-semibold'>${jobSubtotal.toFixed(2)}</span> before GST.
             </Text>
             <Select
               value={mode}
@@ -255,6 +250,8 @@ export function SplitPanel({
               <Button
                 variant='ghost'
                 size='icon'
+                className='text-destructive hover:bg-destructive/10
+                  hover:text-destructive'
                 aria-label='Remove party'
                 disabled={rows.length === 1}
                 onClick={() => setRows(rows.filter((_, j) => j !== i))}

@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { useRouter } from 'next/navigation';
 
 import type { Client } from '@/types/database';
+import { useFormDraft } from '@/hooks/use-form-draft';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -25,6 +26,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/Text';
+
+import { DraftNotice } from './DraftNotice';
 
 const schema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -83,6 +86,12 @@ export function ClientDialog({ open, onOpenChange, client }: Props) {
     }
   }, [open, client, form]);
 
+  // Autosave unsubmitted work (declared after the reset above so a draft wins)
+  const draft = useFormDraft({
+    draftKey: open ? `client:${client?.id ?? 'new'}` : null,
+    form,
+  });
+
   function onSubmit(values: FormValues) {
     startTransition(async () => {
       const data = {
@@ -113,6 +122,7 @@ export function ClientDialog({ open, onOpenChange, client }: Props) {
         toast.error(result.error);
         return;
       }
+      await draft.clear();
       form.reset();
       onOpenChange(false);
       router.refresh();
@@ -128,6 +138,11 @@ export function ClientDialog({ open, onOpenChange, client }: Props) {
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-4'>
+            <DraftNotice
+              restoredAt={draft.restoredAt}
+              savedAt={draft.savedAt}
+              onDiscard={draft.discard}
+            />
             <FormField
               control={form.control}
               name='name'

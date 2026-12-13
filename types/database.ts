@@ -21,6 +21,16 @@ export interface Client {
   band_name: string | null;
 }
 
+export interface Supplier {
+  id: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
 export interface Invoice {
   id: string;
   invoice_number: string;
@@ -234,3 +244,11 @@ export type EmailKind =
   | 'balance_request'
   | 'balance_reminder'
   | 'cancellation';
+
+// Autosaved, unsubmitted form state (form_drafts), summarized for list pages
+export interface ListDrafts<V> {
+  // The draft of a not-yet-created item ('<kind>:new'), if any
+  newDraft: { updated_at: string; values: Partial<V> } | null;
+  // Ids of existing items with unsaved edits
+  editedIds: string[];
+}

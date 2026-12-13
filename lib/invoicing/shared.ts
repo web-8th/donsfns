@@ -15,11 +15,14 @@ export function computeTotals(items: Pick<LineItem, 'amount'>[], taxRate: number
 export const QUOTE_EXPIRY_DAYS = 30;
 export const DEFAULT_TAX_PCT = 5;
 
-// shortcut: placeholder terms until Don sends the final wording and warranty length
+// Send routes return this as the error; the send buttons match it to open a dialog
+export const GST_NUMBER_MISSING =
+  'Add your GST number in Settings before sending a document that charges GST.';
+
+// shortcut: placeholder terms until Don sends the final wording
 export const TERMS = {
-  version: 'PLACEHOLDER-2026-12-12',
+  version: '2026-12-12',
   items: [
-    '[PLACEHOLDER: final terms pending from Don]',
     'A deposit is due when you accept this quote. Materials are ordered once the deposit is received.',
     'This quote is valid for 30 days from the date it was sent.',
     'Don arranges the BC 1 Call utility locate. Please point out any known private lines (water, power, irrigation, septic) before work starts.',
@@ -28,7 +31,7 @@ export const TERMS = {
     'Any extra work you ask for is added as additional line items.',
     'If you cancel after materials have been brought in, a restocking fee covering return delivery and handling may be deducted from the deposit refund.',
     'The balance is due within 7 days of job completion, by Interac e-Transfer or cheque.',
-    'Workmanship is guaranteed for [WARRANTY_YEARS] years.',
+    'Workmanship is guaranteed for 2 years.',
   ],
 };
 

@@ -5,6 +5,7 @@ import { FileText, ImagePlus, X } from 'lucide-react';
 import Image from 'next/image';
 
 import type { Sketch } from '@/types/database';
+import { ImageViewer } from '@/components/ImageViewer';
 import { Text } from '@/components/Text';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -61,6 +62,12 @@ export function SketchUploader({ value, onChange, previews = {} }: Props) {
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [local, setLocal] = useState<Record<string, string>>({});
+  const [viewAt, setViewAt] = useState<number | null>(null);
+  // Images with a preview, in order: what the viewer pages through
+  const viewable = value
+    .filter((s) => s.type.startsWith('image/'))
+    .map((s) => ({ s, url: local[s.path] ?? previews[s.path] }))
+    .filter((v): v is { s: Sketch; url: string } => !!v.url);
 
   async function upload(files: FileList | File[]) {
     setBusy(true);
@@ -137,7 +144,13 @@ export function SketchUploader({ value, onChange, previews = {} }: Props) {
             return (
               <div key={s.path} className='relative rounded-md border p-2'>
                 {s.type.startsWith('image/') && url ? (
-                  <div className='relative h-28 w-full'>
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    aria-label={`View ${s.name}`}
+                    className='relative block h-28 w-full cursor-zoom-in p-0'
+                    onClick={() => setViewAt(viewable.findIndex((v) => v.s === s))}
+                  >
                     <Image
                       src={url}
                       alt={`Fence sketch ${s.name}`}
@@ -146,7 +159,7 @@ export function SketchUploader({ value, onChange, previews = {} }: Props) {
                       sizes='200px'
                       className='rounded object-cover'
                     />
-                  </div>
+                  </Button>
                 ) : (
                   <div className='flex h-28 items-center justify-center'>
                     <FileText className='size-8 text-muted-foreground' />
@@ -160,7 +173,8 @@ export function SketchUploader({ value, onChange, previews = {} }: Props) {
                   size='icon'
                   variant='outline'
                   aria-label={`Remove ${s.name}`}
-                  className='absolute right-1 top-1 h-6 w-6'
+                  className='absolute right-1 top-1 h-6 w-6 text-destructive
+                    hover:bg-destructive/10 hover:text-destructive'
                   onClick={() => onChange(value.filter((x) => x.path !== s.path))}
                 >
                   <X />
@@ -170,6 +184,15 @@ export function SketchUploader({ value, onChange, previews = {} }: Props) {
           })}
         </div>
       )}
+      <ImageViewer
+        key={viewAt ?? 'closed'}
+        images={viewable.map((v) => v.url)}
+        alts={viewable.map((v) => `Fence sketch ${v.s.name}`)}
+        title='Fence sketch'
+        isOpen={viewAt !== null}
+        startIndex={viewAt ?? 0}
+        onOpenChange={(o) => !o && setViewAt(null)}
+      />
     </div>
   );
 }

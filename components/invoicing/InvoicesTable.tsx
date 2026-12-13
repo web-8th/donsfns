@@ -17,7 +17,9 @@ import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 
 import type { Client, Invoice } from '@/types/database';
+import { GstNumberDialog } from '@/components/invoicing/GstNumberDialog';
 import { useToast } from '@/hooks/use-toast';
+import { GST_NUMBER_MISSING } from '@/lib/invoicing/shared';
 import { cn } from '@/lib/utils';
 import {
   AlertDialog,
@@ -43,6 +45,7 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/Text';
+import { DraftBadge, DraftRow } from './DraftRow';
 import {
   Table,
   TableBody,
@@ -65,11 +68,27 @@ interface InvoiceRow extends Invoice {
 
 type SearchBy = 'invoice_number' | 'client' | 'date' | 'status';
 
-export function InvoicesTable({ invoices }: { invoices: InvoiceRow[] }) {
+interface NewInvoiceDraft {
+  updated_at: string;
+  client_name: string | null;
+  issue_date: string | null;
+  total: number;
+}
+
+interface Props {
+  invoices: InvoiceRow[];
+  // An unsaved new invoice, shown as the first row
+  newDraft?: NewInvoiceDraft | null;
+  // Invoices with unsaved edits
+  editedIds?: string[];
+}
+
+export function InvoicesTable({ invoices, newDraft = null, editedIds = [] }: Props) {
   const router = useRouter();
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
   const [sendingId, setSendingId] = useState<string | null>(null);
+  const [gstOpen, setGstOpen] = useState(false);
 
   const [searchBy, setSearchBy] = useState<SearchBy>('invoice_number');
   const [invYear, setInvYear] = useState('');
@@ -147,7 +166,9 @@ export function InvoicesTable({ invoices }: { invoices: InvoiceRow[] }) {
     try {
       const res = await fetch(`/api/invoicing/invoices/${id}/send`, { method: 'POST' });
       const result = await res.json();
-      if (result.error) {
+      if (result.error === GST_NUMBER_MISSING) {
+        setGstOpen(true);
+      } else if (result.error) {
         toast.error('Something went wrong. Please try again or refresh.');
       } else {
         router.refresh();
@@ -310,7 +331,28 @@ export function InvoicesTable({ invoices }: { invoices: InvoiceRow[] }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filtered.length === 0 && (
+            {newDraft && !hasSearch && (
+              <DraftRow
+                draftKey='invoice:new'
+                updatedAt={newDraft.updated_at}
+                href='/invoicing/invoices/new'
+              >
+                <TableCell>
+                  <DraftBadge />
+                </TableCell>
+                <TableCell>{newDraft.client_name ?? '—'}</TableCell>
+                <TableCell className='text-muted-foreground'>
+                  {newDraft.issue_date
+                    ? format(new Date(newDraft.issue_date + 'T00:00:00'), 'MMM d, yyyy')
+                    : '—'}
+                </TableCell>
+                <TableCell />
+                <TableCell className='text-right font-medium'>
+                  ${newDraft.total.toFixed(2)}
+                </TableCell>
+              </DraftRow>
+            )}
+            {filtered.length === 0 && !(newDraft && !hasSearch) && (
               <TableRow>
                 <TableCell
                   colSpan={6}
@@ -346,6 +388,14 @@ export function InvoicesTable({ invoices }: { invoices: InvoiceRow[] }) {
                       >
                         {inv.status}
                       </Badge>
+                      {editedIds.includes(inv.id) && (
+                        <Link
+                          href={`/invoicing/invoices/${inv.id}/edit`}
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <DraftBadge changes />
+                        </Link>
+                      )}
                       {/* Edited after the last send: the client has an outdated copy */}
                       {inv.isStale && (
                         <Badge
@@ -378,6 +428,8 @@ export function InvoicesTable({ invoices }: { invoices: InvoiceRow[] }) {
           </TableBody>
         </Table>
       </div>
+
+      <GstNumberDialog open={gstOpen} onOpenChange={setGstOpen} />
     </div>
   );
 }

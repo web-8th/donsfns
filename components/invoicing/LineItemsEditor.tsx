@@ -303,7 +303,8 @@ export function LineItemsEditor({ form }: { form: UseFormReturn<LineItemsFormVal
                       variant='outline'
                       size='icon'
                       aria-label='Remove line'
-                      className='h-7 w-7 text-muted-foreground hover:text-destructive'
+                      className='h-7 w-7 text-destructive hover:bg-destructive/10
+                        hover:text-destructive'
                       onClick={() => remove(i)}
                     >
                       <X className='h-3.5 w-3.5' />

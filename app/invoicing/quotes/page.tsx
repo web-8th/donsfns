@@ -3,6 +3,8 @@ import { Plus } from 'lucide-react';
 import Link from 'next/link';
 
 import type { Client, Quote } from '@/types/database';
+import { DraftBadge, DraftRow } from '@/components/invoicing/DraftRow';
+import { LinkRow } from '@/components/invoicing/LinkRow';
 import { QuoteRowActions } from '@/components/invoicing/QuoteRowActions';
 import { QuoteStatusBadge } from '@/components/invoicing/QuoteStatusBadge';
 import { Text } from '@/components/Text';
@@ -15,14 +17,25 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { docDraftTotal, listDrafts, type DocDraftValues } from '@/lib/invoicing/drafts';
 import { money } from '@/lib/invoicing/shared';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 export default async function QuotesPage() {
-  const { data } = await createAdminClient()
-    .from('quotes')
-    .select('*, clients(*), jobs(quotes(status))')
-    .order('created_at', { ascending: false });
+  const db = createAdminClient();
+  const [{ data }, drafts] = await Promise.all([
+    db
+      .from('quotes')
+      .select('*, clients(*), jobs(quotes(status))')
+      .order('created_at', { ascending: false }),
+    listDrafts<DocDraftValues>('quote'),
+  ]);
+  const { newDraft } = drafts;
+  const edited = new Set(drafts.editedIds);
+  const draftClientId = newDraft?.values.client_id;
+  const { data: draftClient } = draftClientId
+    ? await db.from('clients').select('name').eq('id', draftClientId).maybeSingle()
+    : { data: null };
   const quotes = (data ?? []) as unknown as (Quote & {
     clients: Client;
     jobs: { quotes: { status: Quote['status'] }[] };
@@ -45,7 +58,7 @@ export default async function QuotesPage() {
           </Link>
         </Button>
       </div>
-      {quotes.length === 0 ? (
+      {quotes.length === 0 && !newDraft ? (
         <Text variant='muted' size='sm'>
           No quotes yet.
         </Text>
@@ -62,8 +75,32 @@ export default async function QuotesPage() {
             </TableRow>
           </TableHeader>
           <TableBody>
+            {newDraft && (
+              <DraftRow
+                draftKey='quote:new'
+                updatedAt={newDraft.updated_at}
+                href='/invoicing/quotes/new'
+              >
+                <TableCell>
+                  <DraftBadge />
+                </TableCell>
+                <TableCell>{draftClient?.name ?? '—'}</TableCell>
+                <TableCell />
+                <TableCell>
+                  {newDraft.values.issue_date
+                    ? format(
+                        new Date(newDraft.values.issue_date + 'T00:00:00'),
+                        'MMM d, yyyy'
+                      )
+                    : '—'}
+                </TableCell>
+                <TableCell className='text-right'>
+                  {money(docDraftTotal(newDraft.values))}
+                </TableCell>
+              </DraftRow>
+            )}
             {quotes.map((q) => (
-              <TableRow key={q.id}>
+              <LinkRow key={q.id} href={`/invoicing/quotes/${q.id}`}>
                 <TableCell className='font-mono'>
                   <Link href={`/invoicing/quotes/${q.id}`} className='hover:underline'>
                     {q.quote_number}
@@ -71,7 +108,14 @@ export default async function QuotesPage() {
                 </TableCell>
                 <TableCell>{q.clients.name}</TableCell>
                 <TableCell>
-                  <QuoteStatusBadge status={q.status} />
+                  <div className='flex flex-wrap items-center gap-1.5'>
+                    <QuoteStatusBadge status={q.status} />
+                    {edited.has(q.id) && (
+                      <Link href={`/invoicing/quotes/${q.id}/edit`}>
+                        <DraftBadge changes />
+                      </Link>
+                    )}
+                  </div>
                   {splitStatus(q) && (
                     <Text as='p' size='xs' variant='muted' className='mt-1'>
                       {splitStatus(q)}
@@ -90,7 +134,7 @@ export default async function QuotesPage() {
                     recipientEmail={q.clients.email}
                   />
                 </TableCell>
-              </TableRow>
+              </LinkRow>
             ))}
           </TableBody>
         </Table>

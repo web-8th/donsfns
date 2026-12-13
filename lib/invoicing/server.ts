@@ -42,9 +42,6 @@ export const businessInfo = (s: BusinessSettings) => ({
   email: s.email,
 });
 
-export const GST_NUMBER_MISSING =
-  'Add your GST number in Settings before sending a document that charges GST.';
-
 /** Next document number for the year, e.g. INV-2026-004 or Q-2026-012. */
 export async function nextNumber(db: DB, table: 'invoices' | 'quotes') {
   const col = table === 'invoices' ? 'invoice_number' : 'quote_number';

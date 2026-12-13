@@ -23,7 +23,6 @@ interface Props {
   canRespond: boolean;
   isExpired: boolean;
   isStale: boolean;
-  total: number;
   depositAmount: number;
   depositDue: number;
   etransferEmail: string | null;
@@ -185,10 +184,6 @@ export function QuoteResponse(p: Props) {
         <CardTitle>Accept this quote</CardTitle>
       </CardHeader>
       <CardContent className='space-y-5'>
-        <Text size='sm' variant='muted'>
-          Total {money(p.total)}. A deposit of {money(p.depositAmount)} is due after you
-          accept. Materials are ordered once the deposit is received.
-        </Text>
         <div className='flex items-start gap-3'>
           <Checkbox
             id='agree'

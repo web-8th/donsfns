@@ -3,12 +3,14 @@
 import { useState } from 'react';
 import { Plus, X } from 'lucide-react';
 
-import type { JobCostItem, LineItem } from '@/types/database';
+import type { JobCostItem, LineItem, Supplier } from '@/types/database';
 import { Text } from '@/components/Text';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { costPrice, fmtLength, money, round2 } from '@/lib/invoicing/shared';
+
+import { SupplierCombobox } from './SupplierCombobox';
 
 function Num({
   label,
@@ -41,28 +43,31 @@ interface Props {
   costItems: JobCostItem[];
   onCostItemsChange: (v: JobCostItem[]) => void;
   onAddLine: (li: LineItem) => void;
+  suppliers: Supplier[];
 }
 
 /**
  * Admin-only pricing helper. The cost sheet never leaves the admin: it rolls up into
  * one customer line (e.g. "Materials"). Defaults: multiplier 1, markup 30%.
  */
-export function PricingHelper({ costItems, onCostItemsChange, onAddLine }: Props) {
+export function PricingHelper({
+  costItems,
+  onCostItemsChange,
+  onAddLine,
+  suppliers,
+}: Props) {
   const [ft, setFt] = useState(0);
   const [inch, setInch] = useState(0);
   const [ratePerFt, setRatePerFt] = useState(40);
-  const [slopePct, setSlopePct] = useState(0);
-  const [groundPct, setGroundPct] = useState(0);
+  // Extra labour for a hard site: slope, rocky ground, tight access, roots…
+  const [difficultyPct, setDifficultyPct] = useState(0);
   const [lineDesc, setLineDesc] = useState('Supply and install fence');
 
   const update = (i: number, patch: Partial<JobCostItem>) =>
     onCostItemsChange(costItems.map((c, j) => (j === i ? { ...c, ...patch } : c)));
-  const totalCost = round2(costItems.reduce((s, c) => s + (c.cost || 0), 0));
   const totalPrice = round2(costItems.reduce((s, c) => s + (costPrice(c) || 0), 0));
   const lengthIn = Math.max(0, Math.round((ft || 0) * 12 + (inch || 0)));
-  const adjRate = round2(
-    (ratePerFt || 0) * (1 + ((slopePct || 0) + (groundPct || 0)) / 100)
-  );
+  const adjRate = round2((ratePerFt || 0) * (1 + (difficultyPct || 0) / 100));
 
   return (
     <div className='space-y-6 rounded-md border border-dashed p-4'>
@@ -80,15 +85,14 @@ export function PricingHelper({ costItems, onCostItemsChange, onAddLine }: Props
         <Text size='xs' variant='muted' className='font-medium uppercase tracking-wide'>
           Price by length
         </Text>
-        <div className='grid grid-cols-2 gap-2 sm:grid-cols-6'>
+        <div className='grid grid-cols-2 gap-2 sm:grid-cols-5'>
           <Num label='Feet' value={ft} onChange={setFt} step='1' />
           <Num label='Inches' value={inch} onChange={setInch} step='1' />
           <Num label='Rate per ft ($)' value={ratePerFt} onChange={setRatePerFt} />
-          <Num label='Slope (+%)' value={slopePct} onChange={setSlopePct} step='1' />
           <Num
-            label='Hard ground (+%)'
-            value={groundPct}
-            onChange={setGroundPct}
+            label='Site difficulty (+%)'
+            value={difficultyPct}
+            onChange={setDifficultyPct}
             step='1'
           />
           <div className='space-y-1'>
@@ -133,9 +137,32 @@ export function PricingHelper({ costItems, onCostItemsChange, onAddLine }: Props
 
       {/* Cost sheet */}
       <div className='space-y-2'>
-        <Text size='xs' variant='muted' className='font-medium uppercase tracking-wide'>
-          Materials cost sheet
-        </Text>
+        <div className='flex items-center justify-between gap-2'>
+          <Text size='xs' variant='muted' className='font-medium uppercase tracking-wide'>
+            Materials cost sheet
+          </Text>
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            onClick={() =>
+              onCostItemsChange([
+                ...costItems,
+                {
+                  description: '',
+                  supplier: null,
+                  cost: 0,
+                  multiplier: 1,
+                  markup_pct: 30,
+                  notes: null,
+                },
+              ])
+            }
+          >
+            <Plus />
+            Add cost item
+          </Button>
+        </div>
         {costItems.map((c, i) => (
           <div
             key={i}
@@ -153,11 +180,10 @@ export function PricingHelper({ costItems, onCostItemsChange, onAddLine }: Props
             </div>
             <div className='space-y-1'>
               <Label className='text-xs'>Supplier</Label>
-              <Input
-                aria-label='Supplier'
-                value={c.supplier ?? ''}
-                onChange={(e) => update(i, { supplier: e.target.value })}
-                className='h-8'
+              <SupplierCombobox
+                suppliers={suppliers}
+                value={c.supplier}
+                onChange={(supplier) => update(i, { supplier })}
               />
             </div>
             <Num
@@ -188,61 +214,34 @@ export function PricingHelper({ costItems, onCostItemsChange, onAddLine }: Props
               size='icon'
               variant='outline'
               aria-label='Remove cost item'
-              className='h-8 w-8'
+              className='h-8 w-8 text-destructive hover:bg-destructive/10
+                hover:text-destructive'
               onClick={() => onCostItemsChange(costItems.filter((_, j) => j !== i))}
             >
               <X />
             </Button>
           </div>
         ))}
-        <div className='flex flex-wrap items-center gap-2'>
+        {costItems.length > 0 && (
           <Button
             type='button'
             size='sm'
             variant='outline'
+            disabled={!totalPrice}
             onClick={() =>
-              onCostItemsChange([
-                ...costItems,
-                {
-                  description: '',
-                  supplier: null,
-                  cost: 0,
-                  multiplier: 1,
-                  markup_pct: 30,
-                  notes: null,
-                },
-              ])
+              onAddLine({
+                description: 'Materials',
+                quantity: 1,
+                rate: totalPrice,
+                amount: totalPrice,
+                hide_rate: true,
+              })
             }
           >
             <Plus />
-            Add cost item
+            Add as Materials line
           </Button>
-          {costItems.length > 0 && (
-            <>
-              <Text size='sm' variant='muted'>
-                Cost {money(totalCost)} → price {money(totalPrice)}
-              </Text>
-              <Button
-                type='button'
-                size='sm'
-                variant='outline'
-                disabled={!totalPrice}
-                onClick={() =>
-                  onAddLine({
-                    description: 'Materials',
-                    quantity: 1,
-                    rate: totalPrice,
-                    amount: totalPrice,
-                    hide_rate: true,
-                  })
-                }
-              >
-                <Plus />
-                Add as Materials line
-              </Button>
-            </>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );

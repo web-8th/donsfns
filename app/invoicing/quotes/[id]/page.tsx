@@ -1,6 +1,5 @@
 import { format } from 'date-fns';
 import { ChevronLeft, FileText, Info, Pencil } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
@@ -26,6 +25,7 @@ import {
 import { QuoteStatusBadge } from '@/components/invoicing/QuoteStatusBadge';
 import { SendInvoiceButton } from '@/components/invoicing/SendInvoiceButton';
 import { SentHistory } from '@/components/invoicing/SentHistory';
+import { SketchGallery } from '@/components/quote/SketchGallery';
 import { Text } from '@/components/Text';
 import { Button } from '@/components/ui/button';
 import { computeIsStale } from '@/lib/invoicing/is-stale';
@@ -73,10 +73,14 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
 
 export default async function QuoteDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ from?: string }>;
 }) {
   const { id } = await params;
+  // Opened from the activity feed: the back link returns there
+  const fromActivity = (await searchParams).from === 'activity';
   const db = createAdminClient();
   const [{ data: raw }, { data: logData }, { data: payData }, settings] =
     await Promise.all([
@@ -152,9 +156,9 @@ export default async function QuoteDetailPage({
   return (
     <div className='space-y-4'>
       <Button variant='outline' size='sm' asChild className='mb-2 w-full lg:w-auto'>
-        <Link href='/invoicing/quotes'>
+        <Link href={fromActivity ? '/invoicing/activity' : '/invoicing/quotes'}>
           <ChevronLeft />
-          Back to Quotes
+          {fromActivity ? 'Back to Activity' : 'Back to Quotes'}
         </Link>
       </Button>
 
@@ -300,6 +304,8 @@ export default async function QuoteDetailPage({
             payments={payments}
             target={{ quote_id: id }}
             dueLabel='Deposit'
+            amount={deposit}
+            amountLabel='Deposit due'
             due={depositDue}
             paid={paid}
             reminders={{
@@ -332,36 +338,11 @@ export default async function QuoteDetailPage({
 
         {sketches.length > 0 && (
           <Panel title='Fence sketch'>
-            <div className='grid grid-cols-2 gap-3 sm:grid-cols-3'>
-              {sketches.map((s) =>
-                s.type.startsWith('image/') ? (
-                  <a key={s.path} href={s.url} target='_blank' rel='noreferrer'>
-                    <div className='relative h-40 w-full'>
-                      <Image
-                        src={s.url}
-                        alt={`Fence sketch ${s.name}`}
-                        fill
-                        unoptimized
-                        sizes='300px'
-                        className='rounded object-cover'
-                      />
-                    </div>
-                  </a>
-                ) : (
-                  <a
-                    key={s.path}
-                    href={s.url}
-                    target='_blank'
-                    rel='noreferrer'
-                    className='flex h-40 flex-col items-center justify-center gap-2
-                      rounded border'
-                  >
-                    <FileText className='size-8 text-muted-foreground' />
-                    <Text size='xs'>{s.name}</Text>
-                  </a>
-                )
-              )}
-            </div>
+            <SketchGallery
+              sketches={sketches}
+              className='grid grid-cols-2 gap-3 sm:grid-cols-3'
+              tileClassName='h-40'
+            />
           </Panel>
         )}
 

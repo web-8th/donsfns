@@ -1,17 +1,18 @@
 import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 
-import type { Client } from '@/types/database';
+import type { Client, Supplier } from '@/types/database';
 import { InvoiceForm } from '@/components/invoicing/InvoiceForm';
 import { Text } from '@/components/Text';
 import { Button } from '@/components/ui/button';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 export default async function NewQuotePage() {
-  const { data } = await createAdminClient()
-    .from('clients')
-    .select('*')
-    .order('name', { ascending: true });
+  const db = createAdminClient();
+  const [{ data }, { data: suppliers }] = await Promise.all([
+    db.from('clients').select('*').order('name', { ascending: true }),
+    db.from('suppliers').select('*').order('name', { ascending: true }),
+  ]);
 
   return (
     <div>
@@ -25,7 +26,11 @@ export default async function NewQuotePage() {
         <Text as='h2' variant='hd-md' className='mb-6'>
           New Quote
         </Text>
-        <InvoiceForm clients={(data ?? []) as Client[]} kind='quote' />
+        <InvoiceForm
+          clients={(data ?? []) as Client[]}
+          suppliers={(suppliers ?? []) as Supplier[]}
+          kind='quote'
+        />
       </div>
     </div>
   );

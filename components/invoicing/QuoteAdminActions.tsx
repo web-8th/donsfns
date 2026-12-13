@@ -53,7 +53,7 @@ export function DeleteDraftQuoteButton({
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant='outline' disabled={isPending}>
+        <Button variant='destructive' disabled={isPending}>
           <Trash2 />
           Delete
         </Button>
@@ -69,6 +69,7 @@ export function DeleteDraftQuoteButton({
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
           <AlertDialogAction
+            variant='destructive'
             onClick={() =>
               startTransition(async () => {
                 const res = await fetch(`/api/invoicing/quotes/${quoteId}`, {
@@ -175,7 +176,7 @@ export function CancelQuoteButton({
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button variant='outline' disabled={isPending}>
+        <Button variant='destructive' disabled={isPending}>
           <Ban />
           Cancel Quote
         </Button>
@@ -210,6 +211,7 @@ export function CancelQuoteButton({
         <AlertDialogFooter>
           <AlertDialogCancel>Keep Quote</AlertDialogCancel>
           <AlertDialogAction
+            variant='destructive'
             disabled={feeN < 0 || feeN > paid}
             onClick={() =>
               startTransition(async () => {

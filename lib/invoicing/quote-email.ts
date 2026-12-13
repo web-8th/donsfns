@@ -82,7 +82,7 @@ export function buildQuoteAcceptedHtml(
     'Quote accepted',
     `<p>Hi ${esc(s.client.name)},</p>
      <p>Thanks for accepting quote ${s.quote_number} (${money(s.total)}). Your signed copy, including the approved fence sketch, is attached.</p>
-     <p><strong>Next step: the deposit.</strong> Materials are ordered once it is received.</p>
+     <p><strong>Next step: the deposit.</strong></p>
      ${paymentInstructions(s.deposit_amount, s.quote_number, etransfer)}
      ${emailButton(link, 'View your quote')}`,
     s.business

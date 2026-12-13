@@ -24,10 +24,14 @@ import { createAdminClient } from '@/utils/supabase/server-admin';
 
 export default async function InvoiceDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ from?: string }>;
 }) {
   const { id } = await params;
+  // Opened from the activity feed: the back link returns there
+  const fromActivity = (await searchParams).from === 'activity';
   const supabase = createAdminClient();
 
   const [{ data: raw }, { data: logData }, settings] = await Promise.all([
@@ -78,9 +82,9 @@ export default async function InvoiceDetailPage({
   return (
     <div className='space-y-4'>
       <Button variant='outline' size='sm' asChild className='mb-2 w-full lg:w-auto'>
-        <Link href='/invoicing/invoices'>
+        <Link href={fromActivity ? '/invoicing/activity' : '/invoicing/invoices'}>
           <ChevronLeft />
-          Back to Invoices
+          {fromActivity ? 'Back to Activity' : 'Back to Invoices'}
         </Link>
       </Button>
 
@@ -232,6 +236,8 @@ export default async function InvoiceDetailPage({
             payments={payments}
             target={{ invoice_id: id }}
             dueLabel='Balance'
+            amount={invoice.total}
+            amountLabel='Invoice total'
             due={balance}
             paid={paid}
             reminders={

@@ -12,6 +12,7 @@ const links = [
   { href: '/invoicing/quotes', label: 'Quotes' },
   { href: '/invoicing/invoices', label: 'Invoices' },
   { href: '/invoicing/clients', label: 'Clients' },
+  { href: '/invoicing/suppliers', label: 'Suppliers' },
   { href: '/invoicing/settings', label: 'Settings' },
 ];
 

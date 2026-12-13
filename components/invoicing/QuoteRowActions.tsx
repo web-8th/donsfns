@@ -20,7 +20,9 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
+import { GstNumberDialog } from '@/components/invoicing/GstNumberDialog';
 import { useToast } from '@/hooks/use-toast';
+import { GST_NUMBER_MISSING } from '@/lib/invoicing/shared';
 
 interface Props {
   id: string;
@@ -37,6 +39,7 @@ export function QuoteRowActions({ id, number, status, recipientEmail }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [gstOpen, setGstOpen] = useState(false);
 
   // Mirrors the API: accepted/cancelled quotes can't be edited or sent, only drafts deleted
   const locked = status === 'accepted' || status === 'cancelled';
@@ -47,7 +50,11 @@ export function QuoteRowActions({ id, number, status, recipientEmail }: Props) {
       const res = await fetch(url, { method });
       const result = await res.json();
       if (result.error) {
-        // 400/409s carry a message Don can act on (missing GST number, split quote)
+        if (result.error === GST_NUMBER_MISSING) {
+          setGstOpen(true);
+          return;
+        }
+        // 400/409s carry a message Don can act on (e.g. split quote)
         toast.error(
           res.status === 400 || res.status === 409
             ? result.error
@@ -181,14 +188,15 @@ export function QuoteRowActions({ id, number, status, recipientEmail }: Props) {
               onClick={() =>
                 run(`/api/invoicing/quotes/${id}`, 'DELETE', `Quote ${number} deleted.`)
               }
-              className='bg-destructive text-destructive-foreground
-                hover:bg-destructive/90'
+              variant='destructive'
             >
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <GstNumberDialog open={gstOpen} onOpenChange={setGstOpen} />
     </div>
   );
 }

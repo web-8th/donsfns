@@ -16,14 +16,18 @@ export function SettingsForm({ settings }: { settings: BusinessSettings }) {
   const router = useRouter();
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
-  const [v, setV] = useState({
+  const initial = {
     gst_number: settings.gst_number ?? '',
     etransfer_email: settings.etransfer_email ?? '',
     phone: settings.phone ?? '',
     email: settings.email ?? '',
     notify_email: settings.notify_email,
-  });
+  };
+  const [v, setV] = useState(initial);
+  // Last saved values: Save stays disabled until a field differs from them
+  const [saved, setSaved] = useState(initial);
   const [error, setError] = useState<string | null>(null);
+  const changed = (Object.keys(v) as (keyof typeof v)[]).some((k) => v[k] !== saved[k]);
 
   const field = (
     key: 'gst_number' | 'etransfer_email' | 'phone' | 'email',
@@ -64,8 +68,10 @@ export function SettingsForm({ settings }: { settings: BusinessSettings }) {
             setError(result.error);
             return;
           }
-          if (result.gst_number)
-            setV((cur) => ({ ...cur, gst_number: result.gst_number }));
+          // The server formats the GST number, so keep its version
+          const next = { ...v, gst_number: result.gst_number ?? '' };
+          setV(next);
+          setSaved(next);
           toast.success('Settings saved.');
           router.refresh();
         });
@@ -103,7 +109,7 @@ export function SettingsForm({ settings }: { settings: BusinessSettings }) {
           {error}
         </Text>
       )}
-      <Button type='submit' disabled={isPending}>
+      <Button type='submit' disabled={isPending || !changed}>
         {isPending && <Spinner />}
         Save Settings
       </Button>

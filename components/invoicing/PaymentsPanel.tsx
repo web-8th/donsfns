@@ -15,7 +15,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -30,7 +29,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
-import { money } from '@/lib/invoicing/shared';
+import { money, round2 } from '@/lib/invoicing/shared';
 
 const METHOD = { etransfer: 'e-Transfer', cheque: 'Cheque', stripe: 'Card' } as const;
 
@@ -40,6 +39,10 @@ interface Props {
   target: { quote_id: string } | { invoice_id: string };
   /** e.g. "Deposit" or "Balance" */
   dueLabel: string;
+  /** What was asked for before any payment: the deposit, or the invoice total */
+  amount: number;
+  /** Label for `amount` on the receipt, e.g. "Deposit" or "Invoice total" */
+  amountLabel: string;
   due: number;
   paid: number;
   /** Omit when no reminders apply (e.g. an invoice without a due date) */
@@ -62,6 +65,9 @@ export function PaymentsPanel(p: Props) {
   const [method, setMethod] = useState<'etransfer' | 'cheque'>('etransfer');
   const [date, setDate] = useState(new Date());
   const [reference, setReference] = useState('');
+  // owing() stops at zero, so the extra is worked out here
+  const overpaid = round2(Math.max(0, p.paid - p.amount));
+  const paidInFull = p.due <= 0;
 
   function call(url: string, init: RequestInit, ok: string, after?: () => void) {
     startTransition(async () => {
@@ -80,6 +86,19 @@ export function PaymentsPanel(p: Props) {
     });
   }
 
+  const recordButton = (
+    <Button
+      size='sm'
+      onClick={() => {
+        setAmount(p.due > 0 ? p.due.toFixed(2) : '');
+        setOpen(true);
+      }}
+    >
+      <Plus />
+      Record Payment
+    </Button>
+  );
+
   return (
     <div className='space-y-3 rounded-md border p-4'>
       <div className='flex flex-wrap items-start justify-between gap-3'>
@@ -91,16 +110,6 @@ export function PaymentsPanel(p: Props) {
             className='font-medium uppercase tracking-wide'
           >
             Payments
-          </Text>
-          <Text as='p' size='sm' className='mt-1'>
-            Paid {money(p.paid)} ·{' '}
-            {p.due > 0 ? (
-              <strong>
-                {p.dueLabel} owing {money(p.due)}
-              </strong>
-            ) : (
-              `${p.dueLabel} paid`
-            )}
           </Text>
         </div>
         <div className='flex flex-wrap gap-2'>
@@ -117,19 +126,8 @@ export function PaymentsPanel(p: Props) {
               Copy Request Text
             </Button>
           )}
-          <Dialog
-            open={open}
-            onOpenChange={(o) => {
-              setOpen(o);
-              if (o) setAmount(p.due > 0 ? p.due.toFixed(2) : '');
-            }}
-          >
-            <DialogTrigger asChild>
-              <Button size='sm'>
-                <Plus />
-                Record Payment
-              </Button>
-            </DialogTrigger>
+          {/* Opened from the Record Payment button inside the receipt */}
+          <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Record a payment</DialogTitle>
@@ -230,43 +228,104 @@ export function PaymentsPanel(p: Props) {
         </div>
       </div>
 
-      {p.payments.length > 0 && (
-        <ul className='divide-y rounded-md border'>
-          {p.payments.map((pay) => (
-            <li
-              key={pay.id}
-              className='flex items-center justify-between gap-3 px-3 py-2'
-            >
-              <Text as='span' size='sm'>
-                {format(new Date(pay.received_at), 'MMM d, yyyy')} · {METHOD[pay.method]}
-                {pay.reference && ` · ${pay.reference}`}
+      {/* Receipt: what was asked for, each payment taken off, what's left */}
+      <div className='rounded-md border text-sm'>
+        <div className='flex items-center justify-between gap-3 px-3 py-2'>
+          <Text as='span' size='sm'>
+            {p.amountLabel}
+          </Text>
+          <Text as='span' size='sm' className='font-medium tabular-nums'>
+            {money(p.amount)}
+          </Text>
+        </div>
+        {/* No payments: the button shares the empty-state line */}
+        {p.payments.length === 0 && (
+          <div className='flex items-center justify-between gap-3 border-t px-3 py-2'>
+            <Text as='span' size='sm' variant='muted' className='italic'>
+              {'invoice_id' in p.target ? 'No payments yet' : 'No deposit paid yet'}
+            </Text>
+            {recordButton}
+          </div>
+        )}
+        {p.payments.map((pay) => (
+          <div
+            key={pay.id}
+            className='flex items-center justify-between gap-3 border-t px-3 py-2'
+          >
+            <Text as='span' size='sm' variant='muted'>
+              {/* On an invoice, payments without an invoice_id were the quote's deposit */}
+              {'invoice_id' in p.target && !pay.invoice_id ? 'Deposit paid' : 'Paid'}{' '}
+              {format(new Date(pay.received_at), 'MMM d, yyyy')} by {METHOD[pay.method]}
+              {pay.reference && ` (ref ${pay.reference})`}
+            </Text>
+            <div className='flex items-center gap-1'>
+              <Text as='span' size='sm' className='tabular-nums'>
+                −{money(pay.amount)}
               </Text>
-              <div className='flex items-center gap-2'>
-                <Text as='span' size='sm' className='font-medium'>
-                  {money(pay.amount)}
-                </Text>
-                {pay.recorded_by === 'don' && (
-                  <Button
-                    variant='ghost'
-                    size='icon'
-                    aria-label='Delete payment'
-                    disabled={isPending}
-                    onClick={() =>
-                      call(
-                        `/api/invoicing/payments/${pay.id}`,
-                        { method: 'DELETE' },
-                        'Payment deleted.'
-                      )
-                    }
-                  >
-                    <Trash2 />
-                  </Button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+              {pay.recorded_by === 'don' && (
+                <Button
+                  variant='ghost'
+                  size='icon'
+                  className='h-7 w-7 text-destructive hover:bg-destructive/10
+                    hover:text-destructive'
+                  aria-label='Delete payment'
+                  disabled={isPending}
+                  onClick={() =>
+                    call(
+                      `/api/invoicing/payments/${pay.id}`,
+                      { method: 'DELETE' },
+                      'Payment deleted.'
+                    )
+                  }
+                >
+                  <Trash2 />
+                </Button>
+              )}
+            </div>
+          </div>
+        ))}
+        {/* With payments: the button gets its own line under them */}
+        {p.payments.length > 0 && (
+          <div className='flex justify-end border-t px-3 py-2'>{recordButton}</div>
+        )}
+        <div
+          className='flex items-center justify-between gap-3 border-t-2 bg-muted/40 px-3
+            py-2'
+        >
+          {overpaid > 0 ? (
+            <>
+              <Text as='span' size='sm' className='font-semibold'>
+                Overpaid
+              </Text>
+              <Text as='span' size='sm' className='font-semibold tabular-nums'>
+                {money(overpaid)}
+              </Text>
+            </>
+          ) : p.due > 0 ? (
+            <>
+              <Text as='span' size='sm' className='font-semibold'>
+                {p.dueLabel} owing
+              </Text>
+              <Text as='span' size='sm' className='font-semibold tabular-nums'>
+                {money(p.due)}
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text
+                as='span'
+                size='sm'
+                className='font-semibold text-green-700 dark:text-green-400'
+              >
+                {p.dueLabel} paid in full
+              </Text>
+              <Text as='span' size='sm' className='font-semibold tabular-nums'>
+                {money(0)}
+              </Text>
+            </>
+          )}
+        </div>
+      </div>
 
       {p.reminders && (
         <div className='flex items-center justify-between gap-3 border-t pt-3'>
@@ -276,13 +335,17 @@ export function PaymentsPanel(p: Props) {
               {p.reminders.count
                 ? `${p.reminders.count} reminder${p.reminders.count > 1 ? 's' : ''} sent. `
                 : ''}
-              Turn off if the customer told you when they&apos;ll pay.
+              {paidInFull
+                ? `Off: the ${p.dueLabel.toLowerCase()} is paid in full.`
+                : "Turn off if the customer told you when they'll pay."}
             </Text>
           </div>
           <Switch
             id='reminders'
-            checked={!p.reminders.paused}
-            disabled={isPending}
+            // Paid in full: the daily job sends nothing, so show it off and locked.
+            // Delete a payment and it follows Don's own setting again.
+            checked={!paidInFull && !p.reminders.paused}
+            disabled={isPending || paidInFull}
             onCheckedChange={(on) =>
               call(
                 '/api/invoicing/reminders',

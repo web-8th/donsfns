@@ -4,11 +4,19 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { format } from 'date-fns';
 import { CalendarIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useMemo, useState, useTransition } from 'react';
 import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 
-import type { Client, Invoice, JobCostItem, LineItem, Sketch } from '@/types/database';
+import type {
+  Client,
+  Invoice,
+  JobCostItem,
+  LineItem,
+  Sketch,
+  Supplier,
+} from '@/types/database';
+import { useFormDraft } from '@/hooks/use-form-draft';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
@@ -30,6 +38,7 @@ import { Text } from '@/components/Text';
 import { computeTotals, DEFAULT_TAX_PCT, round2 } from '@/lib/invoicing/shared';
 
 import { ClientCombobox } from './ClientCombobox';
+import { DraftNotice } from './DraftNotice';
 import {
   blankLine,
   LineItemsEditor,
@@ -61,6 +70,7 @@ interface Props {
   sketches?: Sketch[];
   sketchPreviews?: Record<string, string>;
   costItems?: JobCostItem[];
+  suppliers?: Supplier[];
 }
 
 /** Invoice and quote form: client, date, GST, line items (+ sketch and pricing for quotes). */
@@ -71,6 +81,7 @@ export function InvoiceForm({
   sketches: initialSketches = [],
   sketchPreviews,
   costItems: initialCostItems = [],
+  suppliers = [],
 }: Props) {
   const router = useRouter();
   const { toast } = useToast();
@@ -102,6 +113,18 @@ export function InvoiceForm({
   });
   const editorForm = form as unknown as UseFormReturn<LineItemsFormValues>;
   const gstExempt = useWatch({ control: form.control, name: 'gst_exempt' });
+
+  // Autosave unsubmitted work so leaving the page never loses it
+  const extra = useMemo(() => ({ costItems, sketches }), [costItems, sketches]);
+  const draft = useFormDraft({
+    draftKey: `${kind}:${invoice?.id ?? 'new'}`,
+    form,
+    extra,
+    setExtra: (e) => {
+      setCostItems(e.costItems ?? []);
+      setSketches(e.sketches ?? []);
+    },
+  });
 
   function onClientChange(id: string) {
     form.setValue('client_id', id, { shouldValidate: true });
@@ -147,6 +170,7 @@ export function InvoiceForm({
         toast.error('Something went wrong. Please try again or refresh.');
         return;
       }
+      await draft.clear();
       toast.success(invoice ? `${noun} saved.` : `${noun} created.`);
       router.push(`/invoicing/${kind}s/${invoice?.id ?? result.id}`);
     });
@@ -155,6 +179,11 @@ export function InvoiceForm({
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-8'>
+        <DraftNotice
+          restoredAt={draft.restoredAt}
+          savedAt={draft.savedAt}
+          onDiscard={draft.discard}
+        />
         <div className='grid gap-4 sm:grid-cols-4'>
           <FormField
             control={form.control}
@@ -224,6 +253,7 @@ export function InvoiceForm({
                 <FormLabel>GST (%)</FormLabel>
                 <FormControl>
                   <Input
+                    key={draft.version}
                     type='number'
                     step='1'
                     min='0'
@@ -270,6 +300,7 @@ export function InvoiceForm({
             <PricingHelper
               costItems={costItems}
               onCostItemsChange={setCostItems}
+              suppliers={suppliers}
               onAddLine={(li) => {
                 const rows = form.getValues('line_items');
                 // Replace the empty starter row instead of leaving it above the new line
@@ -294,7 +325,7 @@ export function InvoiceForm({
               <SketchUploader
                 value={sketches}
                 onChange={setSketches}
-                previews={sketchPreviews}
+                previews={{ ...sketchPreviews, ...draft.previews }}
               />
             </div>
           </>
