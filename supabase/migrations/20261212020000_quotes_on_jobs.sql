@@ -37,7 +37,7 @@ create table public.job_cost_items (
   description text not null,
   supplier text,
   cost numeric not null default 0,
-  multiplier numeric not null default 2,
+  multiplier numeric not null default 1,
   markup_pct numeric not null default 30,
   notes text
 );

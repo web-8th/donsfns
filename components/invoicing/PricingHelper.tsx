@@ -45,7 +45,7 @@ interface Props {
 
 /**
  * Admin-only pricing helper. The cost sheet never leaves the admin: it rolls up into
- * one customer line (e.g. "Materials"). Defaults: multiplier 2, markup 30%.
+ * one customer line (e.g. "Materials"). Defaults: multiplier 1, markup 30%.
  */
 export function PricingHelper({ costItems, onCostItemsChange, onAddLine }: Props) {
   const [ft, setFt] = useState(0);
@@ -207,7 +207,7 @@ export function PricingHelper({ costItems, onCostItemsChange, onAddLine }: Props
                   description: '',
                   supplier: null,
                   cost: 0,
-                  multiplier: 2,
+                  multiplier: 1,
                   markup_pct: 30,
                   notes: null,
                 },
