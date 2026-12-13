@@ -169,11 +169,19 @@ export async function POST(
       { email: false }
     );
   } else if (body.action === 'decline') {
-    await db
-      .from('jobs')
-      .update({ status: 'declined', updated_at: now })
-      .eq('id', quote.job_id)
-      .eq('status', 'quoted');
+    // Split job: stays open while another party is still in
+    const { count: others } = await db
+      .from('quotes')
+      .select('id', { count: 'exact', head: true })
+      .eq('job_id', quote.job_id)
+      .not('status', 'in', '(declined,cancelled)');
+    if (!others) {
+      await db
+        .from('jobs')
+        .update({ status: 'declined', updated_at: now })
+        .eq('id', quote.job_id)
+        .eq('status', 'quoted');
+    }
     await logActivity(db, {
       ...ref,
       type: 'declined',

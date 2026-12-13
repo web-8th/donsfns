@@ -61,11 +61,19 @@ export async function POST(
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data?.length)
     return NextResponse.json({ error: 'Quote changed, refresh' }, { status: 409 });
-  await db
-    .from('jobs')
-    .update({ status: 'cancelled', updated_at: now })
-    .eq('id', quote.job_id)
-    .not('status', 'in', '(completed,paid)');
+  // Split job: stays open while another party is still in
+  const { count: others } = await db
+    .from('quotes')
+    .select('id', { count: 'exact', head: true })
+    .eq('job_id', quote.job_id)
+    .not('status', 'in', '(declined,cancelled)');
+  if (!others) {
+    await db
+      .from('jobs')
+      .update({ status: 'cancelled', updated_at: now })
+      .eq('id', quote.job_id)
+      .not('status', 'in', '(completed,paid)');
+  }
 
   const refund = owing(paid, fee);
   // Tell the customer only once they had accepted; an unanswered quote just closes

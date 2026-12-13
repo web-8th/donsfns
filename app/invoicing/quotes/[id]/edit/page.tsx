@@ -30,6 +30,11 @@ export default async function EditQuotePage({
   }
 
   const { data: clients } = await db.from('clients').select('*').order('name');
+  const { count: parties } = await db
+    .from('quotes')
+    .select('id', { count: 'exact', head: true })
+    .eq('job_id', quote.job_id)
+    .neq('status', 'cancelled');
   const sketches = quote.jobs.sketches ?? [];
   const previews = Object.fromEntries(
     (await signSketches(db, sketches)).map((s) => [s.path, s.url])
@@ -53,6 +58,12 @@ export default async function EditQuotePage({
             {quote.quote_number}
           </Text>
         </Text>
+        {(parties ?? 0) > 1 && (
+          <Text size='sm' className='mb-4 rounded-md border px-4 py-3'>
+            Shared fence: line items and notes apply to all {parties} parties, and each
+            pays their share. A party who already accepted must re-sign after you resend.
+          </Text>
+        )}
         <InvoiceForm
           clients={(clients ?? []) as Client[]}
           invoice={quote}

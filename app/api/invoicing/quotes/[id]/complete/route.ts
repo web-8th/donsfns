@@ -2,7 +2,7 @@ import { revalidatePath } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 
 import { nextNumber } from '@/lib/invoicing/server';
-import { addDays, BALANCE_DUE_DAYS } from '@/lib/invoicing/shared';
+import { addDays, BALANCE_DUE_DAYS, pct, round2 } from '@/lib/invoicing/shared';
 import type { Quote } from '@/types/database';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
@@ -31,9 +31,24 @@ export async function POST(
     .maybeSingle();
   if (existing) return NextResponse.json({ id: existing.id });
 
-  // Bill exactly what was accepted; never the cost sheet
+  // Bill exactly what was accepted; never the cost sheet. A split party's invoice keeps
+  // the full scope and credits the other parties' share as one line, so the subtotal
+  // matches the accepted share to the cent.
   const s = quote.accepted_snapshot;
   const today = new Date().toISOString().slice(0, 10);
+  const credit = round2(s.subtotal - (s.job_subtotal ?? s.subtotal));
+  const line_items = credit
+    ? [
+        ...s.line_items,
+        {
+          description: `Shared fence: other parties' share (${pct(1 - (s.share_rate ?? 1))})`,
+          quantity: 1,
+          rate: credit,
+          amount: credit,
+          hide_rate: true,
+        },
+      ]
+    : s.line_items;
   const { data: row, error } = await db
     .from('invoices')
     .insert({
@@ -43,7 +58,7 @@ export async function POST(
       quote_id: id,
       issue_date: today,
       due_date: addDays(today, BALANCE_DUE_DAYS),
-      line_items: s.line_items,
+      line_items,
       subtotal: s.subtotal,
       tax_rate: s.tax_rate,
       tax_amount: s.tax_amount,

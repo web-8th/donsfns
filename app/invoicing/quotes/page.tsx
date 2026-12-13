@@ -20,9 +20,19 @@ import { createAdminClient } from '@/utils/supabase/server-admin';
 export default async function QuotesPage() {
   const { data } = await createAdminClient()
     .from('quotes')
-    .select('*, clients(*)')
+    .select('*, clients(*), jobs(quotes(status))')
     .order('created_at', { ascending: false });
-  const quotes = (data ?? []) as unknown as (Quote & { clients: Client })[];
+  const quotes = (data ?? []) as unknown as (Quote & {
+    clients: Client;
+    jobs: { quotes: { status: Quote['status'] }[] };
+  })[];
+  // Shared fence: "1 of 2 accepted" across the job's parties
+  const splitStatus = (q: (typeof quotes)[number]) => {
+    const parties = q.jobs.quotes.filter((p) => p.status !== 'cancelled');
+    if (parties.length < 2) return null;
+    const accepted = parties.filter((p) => p.status === 'accepted').length;
+    return `Split · ${accepted} of ${parties.length} accepted`;
+  };
 
   return (
     <div className='space-y-4'>
@@ -60,6 +70,11 @@ export default async function QuotesPage() {
                 <TableCell>{q.clients.name}</TableCell>
                 <TableCell>
                   <QuoteStatusBadge status={q.status} />
+                  {splitStatus(q) && (
+                    <Text as='p' size='xs' variant='muted' className='mt-1'>
+                      {splitStatus(q)}
+                    </Text>
+                  )}
                 </TableCell>
                 <TableCell>
                   {format(new Date(q.issue_date + 'T00:00:00'), 'MMM d, yyyy')}

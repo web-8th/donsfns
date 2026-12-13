@@ -44,3 +44,28 @@ console.log('shared.ts quote helpers ok');
   assert.ok(t.startsWith('Hi Sam,') && t.includes('$2845.77') && t.includes('pay@x.ca'));
   console.log('shared.ts payment helpers ok');
 }
+
+{
+  const { splitAmounts, pct } = await import('./shared.ts');
+  assert.deepEqual(splitAmounts(100, [1 / 3, 1 / 3, 1 / 3]), [33.33, 33.33, 33.34]);
+  assert.deepEqual(splitAmounts(5420.5, [0.5, 0.5]), [2710.25, 2710.25]);
+  assert.deepEqual(splitAmounts(1000, [1]), [1000]);
+  // $ entry: rate = amount / job, and the amount comes back to the cent
+  assert.deepEqual(splitAmounts(999.99, [400 / 999.99, 599.99 / 999.99]), [400, 599.99]);
+  // Rates short of 100% (a party cancelled): nobody silently absorbs the gap
+  assert.deepEqual(splitAmounts(100, [0.5]), [50]);
+  assert.equal(pct(1 / 3), '33.33%');
+  console.log('shared.ts split helpers ok');
+}
+
+{
+  // syncSplit path for a one-client job must equal the plain totals
+  const { splitAmounts, computeTotals, round2 } = await import('./shared.ts');
+  const items = [{ amount: 1234.565 }, { amount: 0.1 }, { amount: 0.2 }];
+  const job = round2(items.reduce((t, li) => t + li.amount, 0));
+  assert.deepEqual(
+    computeTotals([{ amount: splitAmounts(job, [1])[0] }], 0.05),
+    computeTotals(items, 0.05)
+  );
+  console.log('shared.ts single-party split ok');
+}

@@ -13,6 +13,8 @@ import type {
   Sketch,
 } from '@/types/database';
 import { PaymentsPanel } from '@/components/invoicing/PaymentsPanel';
+import { SplitPanel } from '@/components/invoicing/SplitPanel';
+import { isInvoiced, jobQuotes } from '@/lib/invoicing/split';
 import { LineItemsSummary } from '@/components/invoicing/LineItemsSummary';
 import {
   CancelQuoteButton,
@@ -34,6 +36,7 @@ import {
   owing,
   paymentRequestText,
   round2,
+  shareLabel,
 } from '@/lib/invoicing/shared';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
@@ -123,6 +126,28 @@ export default async function QuoteDetailPage({
   const invoice = [quote.invoices ?? []].flat()[0] ?? null;
   const deposit = quote.accepted_snapshot?.deposit_amount ?? 0;
   const depositDue = owing(deposit, paid);
+
+  // Shared fence: every party on this job, and clients Don can add
+  const [parties, { data: clientData }] = await Promise.all([
+    jobQuotes(db, quote.job_id),
+    db.from('clients').select('*').order('name'),
+  ]);
+  const { data: partyClients } = await db
+    .from('clients')
+    .select('id, name')
+    .in(
+      'id',
+      parties.map((p) => p.client_id)
+    );
+  const nameOf = new Map((partyClients ?? []).map((c) => [c.id, c.name]));
+  const jobSubtotal = round2(
+    quote.line_items.reduce((t, li) => t + Number(li.amount), 0)
+  );
+  const shown = quote.accepted_snapshot ?? {
+    ...quote,
+    share_rate: Number(quote.share_rate),
+    job_subtotal: jobSubtotal,
+  };
 
   return (
     <div className='space-y-4'>
@@ -294,7 +319,7 @@ export default async function QuoteDetailPage({
         )}
 
         <div className='space-y-4'>
-          <LineItemsSummary {...(quote.accepted_snapshot ?? quote)} />
+          <LineItemsSummary {...shown} subtotalLabel={shareLabel(shown)} />
         </div>
 
         {quote.notes && (
@@ -340,6 +365,23 @@ export default async function QuoteDetailPage({
           </Panel>
         )}
 
+        {quote.status !== 'cancelled' && (
+          <SplitPanel
+            quoteId={id}
+            parties={parties.map((p) => ({
+              quote_id: p.id,
+              quote_number: p.quote_number,
+              status: p.status,
+              client_id: p.client_id,
+              client_name: nameOf.get(p.client_id) ?? '',
+              share_rate: Number(p.share_rate),
+            }))}
+            clients={(clientData ?? []) as Client[]}
+            jobSubtotal={jobSubtotal}
+            locked={parties.some(isInvoiced)}
+          />
+        )}
+
         {costs.length > 0 && (
           <Panel title='Cost sheet (private)'>
             {costs.map((c, i) => (
@@ -352,9 +394,9 @@ export default async function QuoteDetailPage({
             ))}
             <div className='border-t pt-1.5'>
               <Row label='Materials cost'>{money(materialCost)}</Row>
-              <Row label='Quote subtotal'>{money(quote.subtotal)}</Row>
+              <Row label='Job subtotal'>{money(jobSubtotal)}</Row>
               <Row label='Over materials cost'>
-                {money(round2(quote.subtotal - materialCost))}
+                {money(round2(jobSubtotal - materialCost))}
               </Row>
             </div>
           </Panel>

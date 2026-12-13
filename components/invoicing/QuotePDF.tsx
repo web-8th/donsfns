@@ -2,6 +2,8 @@ import { Image, Page, Text, View } from '@react-pdf/renderer';
 
 import type { QuoteSnapshot } from '@/types/database';
 
+import { shareLabel } from '@/lib/invoicing/shared';
+
 import { brand, DocumentPDF, fmt, fmtDate, PDFFooter, styles } from './InvoicePDF';
 
 export type Signature = { name: string; at: string };
@@ -66,6 +68,7 @@ export function QuotePDF({
       snapshot={snapshot}
       title='QUOTE'
       number={snapshot.quote_number}
+      subtotalLabel={shareLabel(snapshot)}
       partyLabel='Quote For'
       totalLabel='Total'
       metaRows={[{ label: 'Valid Until', value: fmtDate(snapshot.expires_at) }]}

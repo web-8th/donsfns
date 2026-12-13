@@ -89,6 +89,10 @@ export function buildQuoteSnapshot(
     notes: quote.notes,
     line_items: quote.line_items,
     gst_exempt: quote.gst_exempt,
+    ...(Number(quote.share_rate) < 1 && {
+      share_rate: Number(quote.share_rate),
+      job_subtotal: round2(quote.line_items.reduce((t, li) => t + Number(li.amount), 0)),
+    }),
     sketches,
     terms: TERMS,
     business: businessInfo(settings),

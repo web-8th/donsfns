@@ -164,6 +164,7 @@ export interface Quote {
   reminder_count: number;
   cancelled_at: string | null;
   cancel_fee: number;
+  share_rate: number;
   change_request_note: string | null;
   change_requested_at: string | null;
   created_at: string;
@@ -184,6 +185,9 @@ export interface Activity {
 export interface QuoteSnapshot extends Omit<InvoiceSnapshot, 'invoice_number'> {
   quote_number: string;
   deposit_amount: number;
+  // Split quotes: this party's share of the job subtotal (absent = whole job)
+  share_rate?: number;
+  job_subtotal?: number;
   expires_at: string;
   sketches: Sketch[];
   terms: { version: string; items: string[] };

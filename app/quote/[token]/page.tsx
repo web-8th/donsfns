@@ -10,6 +10,7 @@ import { QuoteResponse } from '@/components/quote/QuoteResponse';
 import { Text } from '@/components/Text';
 import { Button } from '@/components/ui/button';
 import { getPublicQuote } from '@/lib/invoicing/public-quote';
+import { shareLabel } from '@/lib/invoicing/shared';
 import { logActivity } from '@/lib/invoicing/server';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
@@ -99,7 +100,7 @@ export default async function PublicQuotePage({
       </div>
 
       <div className='space-y-4'>
-        <LineItemsSummary {...s} />
+        <LineItemsSummary {...s} subtotalLabel={shareLabel(s)} />
         <div className='flex justify-end'>
           <Text size='sm' variant='muted'>
             Deposit due on acceptance: <strong>${s.deposit_amount.toFixed(2)}</strong>

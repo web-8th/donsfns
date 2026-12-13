@@ -103,3 +103,25 @@ export function paymentRequestText(p: {
     : 'You can pay by Interac e-Transfer or cheque.';
   return `Hi ${first}, this is Don from Don's Fences. The ${what} is ${money(p.amount)}. ${how} Thanks!`;
 }
+
+/**
+ * Each party's share of a job subtotal, rounded to the cent. When the rates add up to
+ * 100%, the last party takes the leftover cent so the shares sum to the job exactly.
+ */
+export function splitAmounts(jobSubtotal: number, rates: number[]) {
+  const amounts = rates.map((r) => round2(jobSubtotal * r));
+  const total = rates.reduce((t, r) => t + r, 0);
+  if (amounts.length && Math.abs(total - 1) < 1e-9) {
+    const rest = round2(jobSubtotal - amounts.slice(0, -1).reduce((t, a) => t + a, 0));
+    amounts[amounts.length - 1] = rest;
+  }
+  return amounts;
+}
+
+export const pct = (rate: number) => `${Math.round(rate * 10000) / 100}%`;
+
+/** Subtotal label for a split party, e.g. "Your share (50% of $5420.50)". */
+export const shareLabel = (s: { share_rate?: number; job_subtotal?: number }) =>
+  s.share_rate && s.share_rate < 1 && s.job_subtotal != null
+    ? `Your share (${pct(s.share_rate)} of ${money(s.job_subtotal)})`
+    : undefined;

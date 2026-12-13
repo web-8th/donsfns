@@ -237,6 +237,8 @@ interface DocumentPDFProps {
   number: string;
   partyLabel: string;
   totalLabel: string;
+  // e.g. a split party's "Your share (50% of $X)"
+  subtotalLabel?: string;
   // Extra rows under the issue date (e.g. "Valid until") and under the total (e.g. deposit)
   metaRows?: { label: string; value: string }[];
   totalsRows?: { label: string; value: string }[];
@@ -276,6 +278,7 @@ export function DocumentPDF({
   number,
   partyLabel,
   totalLabel,
+  subtotalLabel = 'Subtotal',
   metaRows = [],
   totalsRows = [],
   children,
@@ -360,7 +363,7 @@ export function DocumentPDF({
         {/* Totals */}
         <View style={styles.totalsBlock}>
           <View style={styles.totalsRow}>
-            <Text style={styles.totalsLabel}>Subtotal</Text>
+            <Text style={styles.totalsLabel}>{subtotalLabel}</Text>
             <Text style={styles.totalsValue}>{fmt(subtotal)}</Text>
           </View>
           {snapshot.gst_exempt ? (

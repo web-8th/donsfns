@@ -10,6 +10,8 @@ interface Props {
   tax_amount: number;
   total: number;
   gst_exempt?: boolean;
+  // e.g. a split party's "Your share (50% of $X)"
+  subtotalLabel?: string;
 }
 
 export function LineItemsSummary({
@@ -19,6 +21,7 @@ export function LineItemsSummary({
   tax_amount,
   total,
   gst_exempt,
+  subtotalLabel = 'Subtotal',
 }: Props) {
   return (
     <>
@@ -69,7 +72,7 @@ export function LineItemsSummary({
         <div className='w-64 space-y-2 rounded-md border p-4'>
           <div className='flex justify-between'>
             <Text as='span' size='sm' variant='muted'>
-              Subtotal
+              {subtotalLabel}
             </Text>
             <Text as='span' size='sm'>
               ${subtotal.toFixed(2)}

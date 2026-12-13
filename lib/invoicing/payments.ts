@@ -6,6 +6,14 @@ type DB = ReturnType<typeof createAdminClient>;
 
 /** Job is paid once every invoice on it has no balance left. */
 export async function syncJobPaid(db: DB, jobId: string) {
+  // Split job: not paid while an accepted party still has no invoice
+  const { data: open } = await db
+    .from('quotes')
+    .select('id, invoices(id)')
+    .eq('job_id', jobId)
+    .eq('status', 'accepted');
+  if ((open ?? []).some((q) => ![q.invoices ?? []].flat().length)) return;
+
   const { data: invoices } = await db
     .from('invoices')
     .select('id, quote_id, total')

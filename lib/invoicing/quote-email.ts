@@ -1,6 +1,6 @@
 // Quote emails (customer and Don). Same look as the contact form emails.
 import type { BusinessInfo, QuoteSnapshot } from '@/types/database';
-import { money } from '@/lib/invoicing/shared';
+import { money, pct } from '@/lib/invoicing/shared';
 
 export const fmtLongDate = (iso: string) =>
   new Date(iso.length === 10 ? iso + 'T00:00:00' : iso).toLocaleDateString('en-CA', {
@@ -41,6 +41,7 @@ export function buildQuoteEmailHtml(s: QuoteSnapshot, link: string) {
   return emailLayout(
     `Quote ${s.quote_number}`,
     `<p>Hi ${esc(s.client.name)},</p>
+     ${s.share_rate && s.share_rate < 1 ? `<p>This is a shared fence. Your share is ${pct(s.share_rate)} of the job.</p>` : ''}
      <p>Don has sent you a quote for <strong>${money(s.total)}</strong>. A deposit of ${money(s.deposit_amount)} is due once you accept. The quote PDF is attached.</p>
      <p>The quote is valid until ${fmtLongDate(s.expires_at)}.</p>
      ${emailButton(link, 'View and accept your quote')}`,
