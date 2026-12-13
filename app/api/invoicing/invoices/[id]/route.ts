@@ -1,6 +1,7 @@
 import { revalidatePath } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 
+import { deleteJobIfEmpty, syncJobClient } from '@/lib/invoicing/jobs';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 export async function GET(
@@ -31,7 +32,7 @@ export async function PATCH(
   const { id } = await params;
   const body = await request.json();
   const supabase = createAdminClient();
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from('invoices')
     .update({
       client_id: body.client_id,
@@ -44,8 +45,11 @@ export async function PATCH(
       notes: body.notes ?? null,
       updated_at: new Date().toISOString(),
     })
-    .eq('id', id);
+    .eq('id', id)
+    .select('job_id')
+    .single();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  await syncJobClient(supabase, updated.job_id, body.client_id);
   revalidatePath('/invoicing/invoices');
   revalidatePath(`/invoicing/invoices/${id}`);
   return NextResponse.json({});
@@ -68,8 +72,13 @@ export async function DELETE(
     await supabase.storage.from('donsfns_invoices').remove(paths);
   }
 
-  const { error } = await supabase.from('invoices').delete().eq('id', id);
+  const { data: deleted, error } = await supabase
+    .from('invoices')
+    .delete()
+    .eq('id', id)
+    .select('job_id');
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (deleted?.[0]) await deleteJobIfEmpty(supabase, deleted[0].job_id);
   revalidatePath('/invoicing/invoices');
   return NextResponse.json({});
 }

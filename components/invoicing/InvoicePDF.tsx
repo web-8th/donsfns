@@ -211,18 +211,42 @@ function fmtDate(d: string) {
   });
 }
 
+/** Fields every document PDF (invoice, quote) needs. */
+export type DocumentPDFData = Omit<InvoiceSnapshot, 'invoice_number'>;
+
+interface DocumentPDFProps {
+  snapshot: DocumentPDFData;
+  title: string;
+  number: string;
+  partyLabel: string;
+  totalLabel: string;
+  // Extra pages or sections after the totals (e.g. quote terms)
+  children?: React.ReactNode;
+}
+
 export function InvoicePDF({ snapshot }: { snapshot: InvoiceSnapshot }) {
-  const {
-    invoice_number,
-    issue_date,
-    line_items,
-    subtotal,
-    tax_rate,
-    tax_amount,
-    total,
-    notes,
-    client,
-  } = snapshot;
+  return (
+    <DocumentPDF
+      snapshot={snapshot}
+      title='INVOICE'
+      number={snapshot.invoice_number}
+      partyLabel='Bill To'
+      totalLabel='Total Due'
+    />
+  );
+}
+
+/** Shared PDF layout: header, client block, line items, totals, notes, footer. */
+export function DocumentPDF({
+  snapshot,
+  title,
+  number,
+  partyLabel,
+  totalLabel,
+  children,
+}: DocumentPDFProps) {
+  const { issue_date, line_items, subtotal, tax_rate, tax_amount, total, notes, client } =
+    snapshot;
 
   const taxPct = tax_rate ? (tax_rate * 100).toFixed(0) : '0';
 
@@ -243,15 +267,15 @@ export function InvoicePDF({ snapshot }: { snapshot: InvoiceSnapshot }) {
             </Link>
           </View>
           <View>
-            <Text style={styles.invoiceLabel}>INVOICE</Text>
-            <Text style={styles.invoiceNumber}>{invoice_number}</Text>
+            <Text style={styles.invoiceLabel}>{title}</Text>
+            <Text style={styles.invoiceNumber}>{number}</Text>
           </View>
         </View>
 
         {/* Bill to + Date */}
         <View style={styles.metaRow}>
           <View>
-            <Text style={styles.billToLabel}>Bill To</Text>
+            <Text style={styles.billToLabel}>{partyLabel}</Text>
             <Text style={styles.clientName}>{client.name}</Text>
             {client.address && <Text style={styles.clientDetail}>{client.address}</Text>}
             <Text style={styles.clientDetail}>{client.email}</Text>
@@ -292,7 +316,7 @@ export function InvoicePDF({ snapshot }: { snapshot: InvoiceSnapshot }) {
             </View>
           )}
           <View style={styles.totalFinalRow}>
-            <Text style={styles.totalFinalLabel}>Total Due</Text>
+            <Text style={styles.totalFinalLabel}>{totalLabel}</Text>
             <Text style={styles.totalFinalValue}>{fmt(total)}</Text>
           </View>
         </View>
@@ -320,6 +344,7 @@ export function InvoicePDF({ snapshot }: { snapshot: InvoiceSnapshot }) {
           <Text style={styles.footerText}> · Thank you for your business</Text>
         </View>
       </Page>
+      {children}
     </Document>
   );
 }

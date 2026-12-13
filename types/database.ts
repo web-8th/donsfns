@@ -29,6 +29,40 @@ export interface Invoice {
   created_at: string;
   updated_at: string;
   sent_at: string | null;
+  job_id: string;
+}
+
+export type JobStatus =
+  | 'quoted'
+  | 'accepted'
+  | 'in_progress'
+  | 'completed'
+  | 'paid'
+  | 'declined'
+  | 'cancelled'
+  | 'expired';
+
+export interface Job {
+  id: string;
+  client_id: string;
+  site_address: string | null;
+  status: JobStatus;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Payment {
+  id: string;
+  job_id: string;
+  invoice_id: string | null;
+  amount: number;
+  method: 'etransfer' | 'cheque' | 'stripe';
+  status: 'pending' | 'received' | 'refunded';
+  received_at: string;
+  reference: string | null;
+  recorded_by: 'don' | 'webhook';
+  created_at: string;
 }
 
 export interface InvoiceEmailLog {

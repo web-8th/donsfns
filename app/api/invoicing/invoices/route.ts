@@ -2,6 +2,7 @@ import { revalidatePath } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 
 import type { LineItem } from '@/types/database';
+import { createJob, deleteJobIfEmpty } from '@/lib/invoicing/jobs';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 async function getNextInvoiceNumber(
@@ -33,6 +34,9 @@ export async function POST(request: NextRequest) {
   const body = await request.json();
   const supabase = createAdminClient();
   const invoice_number = await getNextInvoiceNumber(supabase);
+  // A new invoice without a quote is an invoice-only job (e.g. a small repair)
+  const job = await createJob(supabase, body.client_id, 'completed');
+  if ('error' in job) return NextResponse.json({ error: job.error }, { status: 500 });
   const { data: row, error } = await supabase
     .from('invoices')
     .insert({
@@ -45,10 +49,14 @@ export async function POST(request: NextRequest) {
       total: body.total,
       notes: body.notes ?? null,
       invoice_number,
+      job_id: job.id,
     })
     .select('id')
     .single();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    await deleteJobIfEmpty(supabase, job.id);
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
   revalidatePath('/invoicing/invoices');
   return NextResponse.json({ id: (row as { id: string }).id }, { status: 201 });
 }
