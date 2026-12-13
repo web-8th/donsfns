@@ -49,7 +49,7 @@ export function SettingsForm({ settings }: { settings: BusinessSettings }) {
 
   return (
     <form
-      className='max-w-xl space-y-5'
+      className='mx-auto max-w-xl space-y-5'
       onSubmit={(e) => {
         e.preventDefault();
         setError(null);

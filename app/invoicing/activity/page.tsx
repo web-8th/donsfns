@@ -17,7 +17,7 @@ export default async function ActivityPage() {
   const unread = items.some((a) => !a.read_at);
 
   return (
-    <div className='max-w-3xl space-y-4'>
+    <div className='mx-auto max-w-3xl space-y-4'>
       <div className='flex items-center justify-between'>
         <Text variant='muted' size='sm'>
           What customers did with your quotes and invoices.
@@ -39,7 +39,7 @@ export default async function ActivityPage() {
                     : `/invoicing/invoices/${a.invoice_id}`
                 }
                 className={cn(
-                  'flex items-start justify-between gap-4 px-4 py-3 hover:bg-muted/50',
+                  'flex items-center justify-between gap-4 px-4 py-3 hover:bg-muted/50',
                   !a.read_at && 'bg-muted/30'
                 )}
               >
