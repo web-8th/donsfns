@@ -215,11 +215,11 @@ export function QuoteResponse(p: Props) {
 
         <div className='border-t pt-4'>
           {mode === null && (
-            <div className='flex flex-wrap gap-x-6'>
-              <Button variant='link' className='px-0' onClick={() => setMode('changes')}>
+            <div className='flex flex-wrap gap-3'>
+              <Button variant='outline' onClick={() => setMode('changes')}>
                 Request changes
               </Button>
-              <Button variant='link' className='px-0' onClick={() => setMode('decline')}>
+              <Button variant='outline' onClick={() => setMode('decline')}>
                 Decline this quote
               </Button>
             </div>

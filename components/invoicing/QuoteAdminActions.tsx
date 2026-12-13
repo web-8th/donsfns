@@ -16,6 +16,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Text } from '@/components/Text';
+import { usePanelNav } from '@/components/invoicing/PanelNav';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -47,6 +48,7 @@ export function DeleteDraftQuoteButton({
   number: string;
 }) {
   const router = useRouter();
+  const { mode, go } = usePanelNav();
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
 
@@ -80,7 +82,9 @@ export function DeleteDraftQuoteButton({
                   return;
                 }
                 toast.success(`Draft ${number} deleted.`);
-                router.push('/invoicing/quotes');
+                // In the side panel: close it (the list reloads as it closes)
+                if (mode === 'panel') router.back();
+                else go('/invoicing/quotes');
               })
             }
           >
@@ -113,7 +117,7 @@ export function SignedPdfLink({ quoteId, path }: { quoteId: string; path: string
 }
 
 export function MarkCompleteButton({ quoteId }: { quoteId: string }) {
-  const router = useRouter();
+  const { go } = usePanelNav();
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
   return (
@@ -147,7 +151,7 @@ export function MarkCompleteButton({ quoteId }: { quoteId: string }) {
                   );
                   return;
                 }
-                router.push(`/invoicing/invoices/${id}`);
+                go(`/invoicing/invoices/${id}`);
               })
             }
           >

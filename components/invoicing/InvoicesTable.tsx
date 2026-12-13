@@ -459,7 +459,7 @@ function InvoiceRowActions({
 
   const recipientEmail = inv.latestLog?.recipient_email ?? inv.clients?.email;
   const isResend = inv.status === 'sent' || inv.latestLog !== null;
-  const copy = useDuplicate('invoice', inv.id, inv.invoice_number);
+  const copy = useDuplicate('invoice', inv.id);
   const busy = isSending || deleteDisabled || copy.isPending;
 
   // Stop clicks here (React bubbles portal events too: popover, dialogs) from

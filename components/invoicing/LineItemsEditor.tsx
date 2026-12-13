@@ -18,6 +18,13 @@ import {
 import { Separator } from '@/components/ui/separator';
 import { Text } from '@/components/Text';
 import { computeTotals, money, round2 } from '@/lib/invoicing/shared';
+import { cn } from '@/lib/utils';
+
+// The header and every row are separate grids, so they must split the width the same
+// way. minmax(0, …) stops a column growing to fit its content (a plain fr track does),
+// which made each row's columns a slightly different width.
+const COLUMNS = `grid grid-cols-[minmax(0,2.4fr)_minmax(0,1.6fr)_minmax(0,1.6fr)_minmax(0,1.4fr)_minmax(0,1.2fr)_40px]
+  gap-px`;
 
 export const lineItemSchema = z.object({
   description: z.string().min(1, 'Required'),
@@ -157,11 +164,13 @@ export function LineItemsEditor({ form }: { form: UseFormReturn<LineItemsFormVal
         </div>
 
         <div className='overflow-x-auto border'>
-          <div className='min-w-[720px]'>
+          <div className='min-w-[760px]'>
             <div
-              className='grid grid-cols-[3fr_1.3fr_1.6fr_1.5fr_1.3fr_40px] gap-px
-                bg-border text-xs font-medium uppercase tracking-wide
-                text-muted-foreground'
+              className={cn(
+                COLUMNS,
+                `bg-border text-xs font-medium uppercase tracking-wide
+                text-muted-foreground`
+              )}
             >
               {['Description', 'Type', 'Qty / Length', 'Rate', 'Amount', ''].map((h) => (
                 <div key={h} className='bg-muted/50 px-3 py-2'>
@@ -175,11 +184,7 @@ export function LineItemsEditor({ form }: { form: UseFormReturn<LineItemsFormVal
               const mode = modeOf(item);
               const len = item.length_in ?? 0;
               return (
-                <div
-                  key={field.id}
-                  className='grid grid-cols-[3fr_1.3fr_1.6fr_1.5fr_1.3fr_40px] gap-px
-                    bg-border'
-                >
+                <div key={field.id} className={cn(COLUMNS, 'bg-border')}>
                   <div className='bg-background px-2 py-1.5'>
                     <FormField
                       control={form.control}

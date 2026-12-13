@@ -41,7 +41,7 @@ export function QuoteRowActions({ id, number, status, recipientEmail }: Props) {
   const [sendOpen, setSendOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [gstOpen, setGstOpen] = useState(false);
-  const copy = useDuplicate('quote', id, number);
+  const copy = useDuplicate('quote', id);
 
   // Mirrors the API: accepted/cancelled quotes can't be edited or sent, only drafts deleted
   const locked = status === 'accepted' || status === 'cancelled';

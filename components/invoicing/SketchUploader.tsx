@@ -148,7 +148,7 @@ export function SketchUploader({ value, onChange, previews = {} }: Props) {
                     type='button'
                     variant='ghost'
                     aria-label={`View ${s.name}`}
-                    className='relative block h-28 w-full cursor-zoom-in p-0'
+                    className='group relative block h-28 w-full cursor-zoom-in p-0'
                     onClick={() => setViewAt(viewable.findIndex((v) => v.s === s))}
                   >
                     <Image
@@ -157,7 +157,9 @@ export function SketchUploader({ value, onChange, previews = {} }: Props) {
                       fill
                       unoptimized
                       sizes='200px'
-                      className='rounded object-cover'
+                      // Dims on hover, so the tile reads as clickable
+                      className='rounded object-cover transition-[filter]
+                        group-hover:brightness-75'
                     />
                   </Button>
                 ) : (

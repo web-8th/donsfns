@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 
 import type { Activity } from '@/types/database';
+import { ActivityLink } from '@/components/invoicing/ActivityLink';
 import { MarkActivityReadButton } from '@/components/invoicing/MarkActivityReadButton';
 import { Text } from '@/components/Text';
 import { Badge } from '@/components/ui/badge';
@@ -115,11 +116,14 @@ export default async function ActivityPage() {
               const more = detail(a);
               return (
                 <li key={a.id}>
-                  {/* A plain link on purpose: it goes to a route handler that marks the
-                      item read and redirects, which client-side navigation and prefetch
-                      (it would mark every visible item read) don't suit */}
-                  <a
-                    href={`/api/invoicing/activity/${a.id}/open`}
+                  <ActivityLink
+                    id={a.id}
+                    href={
+                      a.quote_id
+                        ? `/invoicing/quotes/${a.quote_id}`
+                        : `/invoicing/invoices/${a.invoice_id}`
+                    }
+                    unread={!a.read_at}
                     className={cn(
                       'group flex gap-4 px-5 py-4 transition-colors hover:bg-muted/50',
                       !a.read_at && 'bg-muted/30'
@@ -189,7 +193,7 @@ export default async function ActivityPage() {
                         aria-hidden
                       />
                     </div>
-                  </a>
+                  </ActivityLink>
                 </li>
               );
             })}

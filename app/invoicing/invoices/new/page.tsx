@@ -1,34 +1,23 @@
-import type { Client } from '@/types/database';
-import { InvoiceForm } from '@/components/invoicing/InvoiceForm';
-import { Text } from '@/components/Text';
-import { createAdminClient } from '@/utils/supabase/server-admin';
-import { Button } from '@/components/ui';
-import Link from 'next/link';
 import { ChevronLeft } from 'lucide-react';
 
-export default async function NewInvoicePage() {
-  const supabase = createAdminClient();
-  const { data } = await supabase
-    .from('clients')
-    .select('*')
-    .order('name', { ascending: true });
+import { NewInvoice } from '@/components/invoicing/NewInvoice';
+import { PanelLink, PanelModeProvider } from '@/components/invoicing/PanelNav';
+import { Button } from '@/components/ui/button';
 
-  const clients = (data ?? []) as Client[];
-
+// Opened directly (a link, a refresh, a new tab). From inside the app the side panel
+// in app/invoicing/@modal shows the same view over the list instead.
+export default function NewInvoicePage() {
   return (
-    <div>
-      <Button variant='outline' size='sm' asChild className='mb-2 w-full lg:w-auto'>
-        <Link href='/invoicing/invoices'>
-          <ChevronLeft />
-          Back to Invoices
-        </Link>
-      </Button>
-      <div className='mx-auto max-w-4xl'>
-        <Text as='h2' variant='hd-md' className='mb-6'>
-          New Invoice
-        </Text>
-        <InvoiceForm clients={clients} />
+    <PanelModeProvider mode='page'>
+      <div className='space-y-4'>
+        <Button variant='outline' size='sm' asChild className='mb-2 w-full lg:w-auto'>
+          <PanelLink href='/invoicing/invoices'>
+            <ChevronLeft />
+            Back to Invoices
+          </PanelLink>
+        </Button>
+        <NewInvoice />
       </div>
-    </div>
+    </PanelModeProvider>
   );
 }

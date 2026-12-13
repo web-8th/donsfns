@@ -7,8 +7,11 @@ import { createAdminClient } from '@/utils/supabase/server-admin';
 
 export default async function InvoicingLayout({
   children,
+  modal,
 }: {
   children: React.ReactNode;
+  // A quote or invoice opened in a side panel over the page (see @modal)
+  modal: React.ReactNode;
 }) {
   const supabase = await createClient();
   const {
@@ -34,6 +37,7 @@ export default async function InvoicingLayout({
       </div>
       <InvoicingNav unread={unread ?? 0} />
       {children}
+      {modal}
     </div>
   );
 }

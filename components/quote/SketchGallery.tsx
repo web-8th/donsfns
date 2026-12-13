@@ -54,8 +54,8 @@ export function SketchGallery({
               aria-label={`View ${alt(s)}`}
               onClick={() => setOpenAt(images.indexOf(s))}
               className={cn(
-                `relative block h-auto w-full cursor-zoom-in overflow-hidden rounded-md
-                  border bg-muted/30 p-0`,
+                `group relative block h-auto w-full cursor-zoom-in overflow-hidden
+                  rounded-md border bg-muted/30 p-0`,
                 tileClassName
               )}
             >
@@ -65,7 +65,11 @@ export function SketchGallery({
                 fill
                 unoptimized
                 sizes={sizes}
-                className={imageClassName}
+                // Dims on hover, so the tile reads as clickable
+                className={cn(
+                  'transition-[filter] group-hover:brightness-75',
+                  imageClassName
+                )}
               />
             </Button>
           ) : (

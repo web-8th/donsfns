@@ -2,10 +2,10 @@
 
 import { useState, useTransition } from 'react';
 import { Plus, Users, X } from 'lucide-react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import type { Client, Quote } from '@/types/database';
+import { PanelLink } from '@/components/invoicing/PanelNav';
 import { QuoteStatusBadge } from '@/components/invoicing/QuoteStatusBadge';
 import { Text } from '@/components/Text';
 import { Button } from '@/components/ui/button';
@@ -142,12 +142,12 @@ export function SplitPanel({
               className='flex flex-wrap items-center justify-between gap-3 px-3 py-2'
             >
               <div className='flex items-center gap-3'>
-                <Link
+                <PanelLink
                   href={`/invoicing/quotes/${p.quote_id}`}
                   className='font-mono text-sm underline-offset-4 hover:underline'
                 >
                   {p.quote_number}
-                </Link>
+                </PanelLink>
                 <Text as='span' size='sm'>
                   {p.client_name}
                 </Text>

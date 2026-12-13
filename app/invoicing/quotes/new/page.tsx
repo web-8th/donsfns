@@ -1,37 +1,23 @@
 import { ChevronLeft } from 'lucide-react';
-import Link from 'next/link';
 
-import type { Client, Supplier } from '@/types/database';
-import { InvoiceForm } from '@/components/invoicing/InvoiceForm';
-import { Text } from '@/components/Text';
+import { NewQuote } from '@/components/invoicing/NewQuote';
+import { PanelLink, PanelModeProvider } from '@/components/invoicing/PanelNav';
 import { Button } from '@/components/ui/button';
-import { createAdminClient } from '@/utils/supabase/server-admin';
 
-export default async function NewQuotePage() {
-  const db = createAdminClient();
-  const [{ data }, { data: suppliers }] = await Promise.all([
-    db.from('clients').select('*').order('name', { ascending: true }),
-    db.from('suppliers').select('*').order('name', { ascending: true }),
-  ]);
-
+// Opened directly (a link, a refresh, a new tab). From inside the app the side panel
+// in app/invoicing/@modal shows the same view over the list instead.
+export default function NewQuotePage() {
   return (
-    <div>
-      <Button variant='outline' size='sm' asChild className='mb-2 w-full lg:w-auto'>
-        <Link href='/invoicing/quotes'>
-          <ChevronLeft />
-          Back to Quotes
-        </Link>
-      </Button>
-      <div className='mx-auto max-w-5xl'>
-        <Text as='h2' variant='hd-md' className='mb-6'>
-          New Quote
-        </Text>
-        <InvoiceForm
-          clients={(data ?? []) as Client[]}
-          suppliers={(suppliers ?? []) as Supplier[]}
-          kind='quote'
-        />
+    <PanelModeProvider mode='page'>
+      <div className='space-y-4'>
+        <Button variant='outline' size='sm' asChild className='mb-2 w-full lg:w-auto'>
+          <PanelLink href='/invoicing/quotes'>
+            <ChevronLeft />
+            Back to Quotes
+          </PanelLink>
+        </Button>
+        <NewQuote />
       </div>
-    </div>
+    </PanelModeProvider>
   );
 }

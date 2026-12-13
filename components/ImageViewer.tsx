@@ -31,6 +31,29 @@ interface ImageViewerProps {
   title?: string;
 }
 
+/**
+ * Whether a click inside the viewer missed the picture: the space around it, or the
+ * empty bars of an `object-contain` image. Buttons don't count as a miss.
+ */
+function isOutsideImage(e: React.MouseEvent): boolean {
+  const target = e.target as HTMLElement;
+  if (target.closest('button')) return false;
+  if (!(target instanceof HTMLImageElement) || !target.naturalWidth) return true;
+  // The drawn picture inside the img box, as object-contain centers it
+  const box = target.getBoundingClientRect();
+  const scale = Math.min(
+    box.width / target.naturalWidth,
+    box.height / target.naturalHeight
+  );
+  const w = target.naturalWidth * scale;
+  const h = target.naturalHeight * scale;
+  const left = box.left + (box.width - w) / 2;
+  const top = box.top + (box.height - h) / 2;
+  return (
+    e.clientX < left || e.clientX > left + w || e.clientY < top || e.clientY > top + h
+  );
+}
+
 /** Full-screen lightbox: views images over the page instead of opening a new tab. */
 export function ImageViewer({
   images,
@@ -67,14 +90,22 @@ export function ImageViewer({
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogPortal>
         <DialogOverlay className='bg-black/80' />
+        {/* On mobile the buttons sit in a row just above the image, not over it; from sm
+            up the image is a centered box with the buttons in its corner */}
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          className='fixed top-[50%] left-[50%] z-50 h-auto w-full translate-x-[-50%]
-            translate-y-[-50%] overflow-hidden border-0 bg-transparent p-0 shadow-none
-            outline-none sm:max-w-[min(95vw,calc(95vh*16/9))]'
+          onClick={(e) => isOutsideImage(e) && onOpenChange(false)}
+          className='fixed inset-0 z-50 flex flex-col justify-center gap-2 overflow-hidden
+            border-0 bg-transparent p-0 shadow-none outline-none sm:inset-auto
+            sm:top-[50%] sm:left-[50%] sm:block sm:h-auto sm:w-full
+            sm:max-w-[min(95vw,calc(95vh*16/9))] sm:translate-x-[-50%]
+            sm:translate-y-[-50%]'
         >
           <DialogPrimitive.Title className='sr-only'>{title}</DialogPrimitive.Title>
-          <div className='absolute top-2 right-2 z-10 flex items-center gap-2'>
+          <div
+            className='flex items-center justify-end gap-2 px-4 sm:absolute sm:top-2
+              sm:right-2 sm:z-10 sm:px-0'
+          >
             {showDownloadButton && (
               <Button
                 variant='outline'
@@ -100,15 +131,19 @@ export function ImageViewer({
             >
               <CarouselContent className='ml-0!'>
                 {images.map((src, i) => (
-                  <CarouselItem key={src} className='basis-full pl-0!'>
-                    <div className='relative aspect-video max-h-[90vh] w-full'>
+                  <CarouselItem key={src} className='flex basis-full items-center pl-0!'>
+                    {/* Mobile: the image is as tall as it really is (up to 80dvh), so
+                        the buttons above it sit right on its top edge */}
+                    <div className='relative w-full sm:aspect-video sm:max-h-[90vh]'>
                       <Image
                         src={src}
                         alt={alts?.[i] ?? `Image ${i + 1}`}
-                        fill
+                        width={0}
+                        height={0}
                         unoptimized
                         sizes='100vw'
-                        className='object-contain'
+                        className='h-auto max-h-[80dvh] w-full object-contain sm:absolute
+                          sm:inset-0 sm:h-full sm:max-h-none'
                       />
                     </div>
                   </CarouselItem>

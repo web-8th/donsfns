@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { format } from 'date-fns';
@@ -45,6 +45,7 @@ import {
   lineItemSchema,
   type LineItemsFormValues,
 } from './LineItemsEditor';
+import { usePanelNav } from './PanelNav';
 import { PricingHelper } from './PricingHelper';
 import { SketchUploader } from './SketchUploader';
 
@@ -84,6 +85,7 @@ export function InvoiceForm({
   suppliers = [],
 }: Props) {
   const router = useRouter();
+  const { mode, go } = usePanelNav();
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
   const [dateOpen, setDateOpen] = useState(false);
@@ -171,7 +173,9 @@ export function InvoiceForm({
       }
       await draft.clear();
       toast.success(invoice ? `${noun} saved.` : `${noun} created.`);
-      router.push(`/invoicing/${kind}s/${invoice?.id ?? result.id}`);
+      // In the side panel the saved document replaces the form; on a full page it
+      // loads as a full page
+      go(`/invoicing/${kind}s/${invoice?.id ?? result.id}`);
     });
   }
 
@@ -292,42 +296,44 @@ export function InvoiceForm({
           />
         </div>
 
+        {/* Quotes: work out prices first, then the lines it adds show below */}
+        {kind === 'quote' && (
+          <PricingHelper
+            costItems={costItems}
+            onCostItemsChange={setCostItems}
+            suppliers={suppliers}
+            onAddLine={(li) => {
+              const rows = form.getValues('line_items');
+              // Replace the empty starter row instead of leaving it above the new line
+              if (rows.length === 1 && !rows[0].description.trim()) {
+                form.setValue('line_items', []);
+              }
+              form.setValue('line_items', [
+                ...form.getValues('line_items'),
+                {
+                  ...blankLine,
+                  ...li,
+                  length_in: li.length_in ?? null,
+                  hide_rate: !!li.hide_rate,
+                },
+              ]);
+            }}
+          />
+        )}
+
         <LineItemsEditor form={editorForm} />
 
         {kind === 'quote' && (
-          <>
-            <PricingHelper
-              costItems={costItems}
-              onCostItemsChange={setCostItems}
-              suppliers={suppliers}
-              onAddLine={(li) => {
-                const rows = form.getValues('line_items');
-                // Replace the empty starter row instead of leaving it above the new line
-                if (rows.length === 1 && !rows[0].description.trim()) {
-                  form.setValue('line_items', []);
-                }
-                form.setValue('line_items', [
-                  ...form.getValues('line_items'),
-                  {
-                    ...blankLine,
-                    ...li,
-                    length_in: li.length_in ?? null,
-                    hide_rate: !!li.hide_rate,
-                  },
-                ]);
-              }}
+          <div className='space-y-2'>
+            <Text as='p' size='sm' className='font-medium'>
+              Fence sketch
+            </Text>
+            <SketchUploader
+              value={sketches}
+              onChange={setSketches}
+              previews={{ ...sketchPreviews, ...draft.previews }}
             />
-            <div className='space-y-2'>
-              <Text as='p' size='sm' className='font-medium'>
-                Fence sketch
-              </Text>
-              <SketchUploader
-                value={sketches}
-                onChange={setSketches}
-                previews={{ ...sketchPreviews, ...draft.previews }}
-              />
-            </div>
-          </>
+          </div>
         )}
 
         <FormField
@@ -370,7 +376,13 @@ export function InvoiceForm({
           <Button
             type='button'
             variant='outline'
-            onClick={() => router.back()}
+            onClick={() =>
+              // In the side panel: back to the document's view, or a new one's form
+              // closes the panel
+              mode === 'panel' && invoice
+                ? go(`/invoicing/${kind}s/${invoice.id}`)
+                : router.back()
+            }
             disabled={isPending}
           >
             Cancel
