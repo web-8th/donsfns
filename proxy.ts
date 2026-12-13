@@ -3,12 +3,20 @@ import { updateSession } from '@/utils/supabase/proxy';
 import { AUTH_ENABLED } from '@/config/auth';
 
 export async function proxy(request: NextRequest) {
+  const pathname = request.nextUrl.pathname;
+
+  // Admin API uses the secret key, so it must never answer anonymous requests.
+  if (pathname.startsWith('/api/invoicing')) {
+    const { user, supabaseResponse } = await updateSession(request);
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return supabaseResponse;
+  }
+
   if (!AUTH_ENABLED) {
     return NextResponse.next();
   }
 
   const { user, supabaseResponse } = await updateSession(request);
-  const pathname = request.nextUrl.pathname;
 
   const protectedRoutes = ['/admin'];
   const authRoutes = ['/login'];
