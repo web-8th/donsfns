@@ -101,7 +101,9 @@ function Calendar({
         range_middle: cn('rounded-none', defaultClassNames.range_middle),
         range_end: cn('rounded-r-md bg-accent', defaultClassNames.range_end),
         today: cn(
-          'rounded-md bg-accent text-accent-foreground data-[selected=true]:rounded-none',
+          // Selected today: the round button carries the highlight, so the cell drops
+          // its own (it showed as a square behind the circle)
+          'rounded-md bg-accent text-accent-foreground data-[selected=true]:bg-transparent',
           defaultClassNames.today
         ),
         outside: cn(

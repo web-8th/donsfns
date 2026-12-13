@@ -17,6 +17,9 @@ export async function PATCH(
       email: body.email,
       phone: body.phone ?? null,
       address: body.address ?? null,
+      gst_exempt: !!body.gst_exempt,
+      status_card_number: body.status_card_number || null,
+      band_name: body.band_name || null,
     })
     .eq('id', id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

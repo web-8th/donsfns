@@ -1,14 +1,22 @@
-﻿'use client';
+'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { format } from 'date-fns';
-import { CalendarIcon, Plus, X } from 'lucide-react';
+import { CalendarIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, useTransition } from 'react';
-import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { useMemo, useState, useTransition } from 'react';
+import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 
-import type { Client, Invoice } from '@/types/database';
+import type {
+  Client,
+  Invoice,
+  JobCostItem,
+  LineItem,
+  Sketch,
+  Supplier,
+} from '@/types/database';
+import { useFormDraft } from '@/hooks/use-form-draft';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
@@ -22,24 +30,30 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Text } from '@/components/Text';
 
-import { ClientCombobox } from './ClientCombobox';
+import { computeTotals, DEFAULT_TAX_PCT, round2 } from '@/lib/invoicing/shared';
 
-const lineItemSchema = z.object({
-  description: z.string().min(1, 'Required'),
-  quantity: z.number().positive('Must be > 0'),
-  rate: z.number().min(0, 'Must be ≥ 0'),
-  amount: z.number(),
-});
+import { ClientCombobox } from './ClientCombobox';
+import { DraftNotice } from './DraftNotice';
+import {
+  blankLine,
+  LineItemsEditor,
+  lineItemSchema,
+  type LineItemsFormValues,
+} from './LineItemsEditor';
+import { usePanelNav } from './PanelNav';
+import { PricingHelper } from './PricingHelper';
+import { SketchUploader } from './SketchUploader';
 
 const schema = z.object({
   client_id: z.string().min(1, 'Select a client'),
   issue_date: z.string().min(1, 'Required'),
   tax_rate: z.number().min(0).max(100),
+  gst_exempt: z.boolean(),
   notes: z.string().optional(),
   line_items: z.array(lineItemSchema).min(1, 'Add at least one line item'),
 });
@@ -48,120 +62,132 @@ type FormValues = z.infer<typeof schema>;
 
 interface Props {
   clients: Client[];
-  invoice?: Invoice;
+  invoice?: Pick<
+    Invoice,
+    'id' | 'client_id' | 'issue_date' | 'tax_rate' | 'notes' | 'line_items' | 'gst_exempt'
+  >;
+  kind?: 'invoice' | 'quote';
+  // Quotes: the job's sketch and private cost sheet
+  sketches?: Sketch[];
+  sketchPreviews?: Record<string, string>;
+  costItems?: JobCostItem[];
+  suppliers?: Supplier[];
 }
 
-export function InvoiceForm({ clients, invoice }: Props) {
+/** Invoice and quote form: client, date, GST, line items (+ sketch and pricing for quotes). */
+export function InvoiceForm({
+  clients,
+  invoice,
+  kind = 'invoice',
+  sketches: initialSketches = [],
+  sketchPreviews,
+  costItems: initialCostItems = [],
+  suppliers = [],
+}: Props) {
   const router = useRouter();
+  const { mode, go } = usePanelNav();
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
   const [dateOpen, setDateOpen] = useState(false);
+  const [sketches, setSketches] = useState(initialSketches);
+  const [costItems, setCostItems] = useState(initialCostItems);
+  const noun = kind === 'quote' ? 'Quote' : 'Invoice';
+  const api = `/api/invoicing/${kind}s`;
 
   const defaultValues: FormValues = {
     client_id: invoice?.client_id ?? '',
     issue_date: invoice?.issue_date ?? new Date().toISOString().split('T')[0],
-    tax_rate: invoice ? invoice.tax_rate * 100 : 0,
+    tax_rate: invoice ? round2(invoice.tax_rate * 100) : DEFAULT_TAX_PCT,
+    gst_exempt: invoice?.gst_exempt ?? false,
     notes: invoice?.notes ?? '',
     line_items: invoice?.line_items?.length
-      ? invoice.line_items
-      : [{ description: '', quantity: 1, rate: 0, amount: 0 }],
+      ? invoice.line_items.map((li) => ({
+          ...li,
+          length_in: li.length_in ?? null,
+          hide_rate: !!li.hide_rate,
+        }))
+      : [blankLine],
   };
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues,
   });
+  const editorForm = form as unknown as UseFormReturn<LineItemsFormValues>;
+  const gstExempt = useWatch({ control: form.control, name: 'gst_exempt' });
 
-  const { fields, append, remove } = useFieldArray({
-    control: form.control,
-    name: 'line_items',
+  // Autosave unsubmitted work so leaving the page never loses it
+  const extra = useMemo(() => ({ costItems, sketches }), [costItems, sketches]);
+  const draft = useFormDraft({
+    draftKey: `${kind}:${invoice?.id ?? 'new'}`,
+    form,
+    extra,
+    setExtra: (e) => {
+      setCostItems(e.costItems ?? []);
+      setSketches(e.sketches ?? []);
+    },
   });
 
-  const lineItems = useWatch({ control: form.control, name: 'line_items' });
-  const taxRatePct = useWatch({ control: form.control, name: 'tax_rate' });
-
-  const subtotal = lineItems?.reduce((sum, item) => sum + (item.amount || 0), 0) ?? 0;
-  const taxRate = (taxRatePct ?? 0) / 100;
-  const taxAmount = subtotal * taxRate;
-  const total = subtotal + taxAmount;
-
-  useEffect(() => {
-    lineItems?.forEach((item, i) => {
-      const qty = Number(item.quantity) || 0;
-      const rate = Number(item.rate) || 0;
-      const computed = Math.round(qty * rate * 100) / 100;
-      if (computed !== item.amount) {
-        form.setValue(`line_items.${i}.amount`, computed, { shouldValidate: false });
-      }
-    });
-  }, [lineItems, form]);
+  function onClientChange(id: string, c: Client) {
+    form.setValue('client_id', id, { shouldValidate: true });
+    // GST exemption follows the client (status First Nations)
+    form.setValue('gst_exempt', !!c.gst_exempt);
+  }
 
   function onSubmit(values: FormValues) {
     startTransition(async () => {
+      const taxRate = values.gst_exempt ? 0 : (values.tax_rate ?? 0) / 100;
+      const line_items: LineItem[] = values.line_items.map((li) => ({
+        description: li.description,
+        quantity: Number(li.quantity),
+        rate: Number(li.rate),
+        amount: li.amount,
+        ...(li.length_in ? { length_in: li.length_in } : {}),
+        ...(li.hide_rate ? { hide_rate: true } : {}),
+      }));
       const payload = {
         client_id: values.client_id,
         issue_date: values.issue_date,
-        line_items: values.line_items.map((li) => ({
-          description: li.description,
-          quantity: Number(li.quantity),
-          rate: Number(li.rate),
-          amount: li.amount,
-        })),
-        subtotal,
+        line_items,
+        ...computeTotals(line_items, taxRate),
         tax_rate: taxRate,
-        tax_amount: taxAmount,
-        total,
+        gst_exempt: values.gst_exempt,
         notes: values.notes || null,
+        ...(kind === 'quote'
+          ? { sketches, cost_items: costItems.filter((c) => c.description.trim()) }
+          : {}),
       };
 
-      if (invoice) {
-        const res = await fetch(`/api/invoicing/invoices/${invoice.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+      const res = await fetch(invoice ? `${api}/${invoice.id}` : api, {
+        method: invoice ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const result = await res.json();
+      if (result.error) {
+        form.setError('root', {
+          message: 'Something went wrong. Please try again or refresh.',
         });
-        const result = await res.json();
-        if (result.error) {
-          form.setError('root', {
-            message: 'Something went wrong. Please try again or refresh.',
-          });
-          toast.error('Something went wrong. Please try again or refresh.');
-          return;
-        }
-        toast.success('Invoice saved.');
-        router.push(`/invoicing/invoices/${invoice.id}`);
-      } else {
-        const res = await fetch('/api/invoicing/invoices', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-        const result = await res.json();
-        if (result.error) {
-          form.setError('root', {
-            message: 'Something went wrong. Please try again or refresh.',
-          });
-          toast.error('Something went wrong. Please try again or refresh.');
-          return;
-        }
-        toast.success('Invoice created.');
-        router.push(`/invoicing/invoices/${result.id}`);
+        toast.error('Something went wrong. Please try again or refresh.');
+        return;
       }
+      await draft.clear();
+      toast.success(invoice ? `${noun} saved.` : `${noun} created.`);
+      // In the side panel the saved document replaces the form; on a full page it
+      // loads as a full page
+      go(`/invoicing/${kind}s/${invoice?.id ?? result.id}`);
     });
   }
-
-  const lineItemErrors = form.formState.errors.line_items;
-  const lineItemArrayError =
-    lineItemErrors?.root?.message ??
-    (lineItemErrors && !Array.isArray(lineItemErrors)
-      ? (lineItemErrors as { message?: string }).message
-      : undefined);
-  const hasFieldErrors = Array.isArray(lineItemErrors) && lineItemErrors.some(Boolean);
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className='space-y-8'>
-        <div className='grid gap-4 sm:grid-cols-3'>
+        <DraftNotice
+          restoredAt={draft.restoredAt}
+          savedAt={draft.savedAt}
+          onDiscard={draft.discard}
+        />
+        <div className='grid gap-4 sm:grid-cols-4'>
           <FormField
             control={form.control}
             name='client_id'
@@ -172,7 +198,7 @@ export function InvoiceForm({ clients, invoice }: Props) {
                   <ClientCombobox
                     clients={clients}
                     value={field.value}
-                    onChange={field.onChange}
+                    onChange={onClientChange}
                   />
                 </FormControl>
                 <FormMessage />
@@ -227,13 +253,15 @@ export function InvoiceForm({ clients, invoice }: Props) {
             name='tax_rate'
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Tax Rate (%)</FormLabel>
+                <FormLabel>GST (%)</FormLabel>
                 <FormControl>
                   <Input
+                    key={draft.version}
                     type='number'
                     step='1'
                     min='0'
                     max='100'
+                    disabled={gstExempt}
                     defaultValue={field.value ?? 0}
                     onChange={(e) => {
                       const n = parseFloat(e.target.value);
@@ -252,186 +280,79 @@ export function InvoiceForm({ clients, invoice }: Props) {
               </FormItem>
             )}
           />
+          <FormField
+            control={form.control}
+            name='gst_exempt'
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>GST exempt</FormLabel>
+                <FormControl>
+                  <div className='flex h-9 items-center'>
+                    <Switch checked={field.value} onCheckedChange={field.onChange} />
+                  </div>
+                </FormControl>
+              </FormItem>
+            )}
+          />
         </div>
 
-        <div>
-          <div className='mb-3 flex items-center justify-between'>
+        {/* Quotes: work out prices first, then the lines it adds show below */}
+        {kind === 'quote' && (
+          <PricingHelper
+            costItems={costItems}
+            onCostItemsChange={setCostItems}
+            suppliers={suppliers}
+            onAddLine={(li) => {
+              const rows = form.getValues('line_items');
+              // Replace the empty starter row instead of leaving it above the new line
+              if (rows.length === 1 && !rows[0].description.trim()) {
+                form.setValue('line_items', []);
+              }
+              form.setValue('line_items', [
+                ...form.getValues('line_items'),
+                {
+                  ...blankLine,
+                  ...li,
+                  length_in: li.length_in ?? null,
+                  hide_rate: !!li.hide_rate,
+                },
+              ]);
+            }}
+          />
+        )}
+
+        <LineItemsEditor form={editorForm} />
+
+        {kind === 'quote' && (
+          <div className='space-y-2'>
             <Text as='p' size='sm' className='font-medium'>
-              Line Items
+              Fence sketch
             </Text>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              onClick={() => append({ description: '', quantity: 1, rate: 0, amount: 0 })}
-            >
-              <Plus className='h-3.5 w-3.5' />
-              Add Row
-            </Button>
+            <SketchUploader
+              value={sketches}
+              onChange={setSketches}
+              previews={{ ...sketchPreviews, ...draft.previews }}
+            />
           </div>
-
-          <div className='overflow-x-auto border'>
-            <div className='min-w-[540px]'>
-              <div
-                className='grid grid-cols-[3fr_1fr_1.5fr_1.5fr_40px] gap-px bg-border
-                  text-xs font-medium uppercase tracking-wide text-muted-foreground'
-              >
-                {['Description', 'Qty', 'Rate', 'Amount', ''].map((h) => (
-                  <div key={h} className='bg-muted/50 px-3 py-2'>
-                    {h}
-                  </div>
-                ))}
-              </div>
-
-              {fields.map((field, i) => (
-                <div
-                  key={field.id}
-                  className='grid grid-cols-[3fr_1fr_1.5fr_1.5fr_40px] gap-px bg-border'
-                >
-                  <div className='bg-background px-2 py-1.5'>
-                    <FormField
-                      control={form.control}
-                      name={`line_items.${i}.description`}
-                      render={({ field }) => (
-                        <FormItem className='space-y-1'>
-                          <FormControl>
-                            <Input
-                              {...field}
-                              placeholder='Description'
-                              className='h-8 border-0 px-1 shadow-none
-                                focus-visible:ring-0'
-                            />
-                          </FormControl>
-                          <FormMessage className='px-1 text-xs' />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                  <div className='bg-background px-2 py-1.5'>
-                    <FormField
-                      control={form.control}
-                      name={`line_items.${i}.quantity`}
-                      render={({ field }) => (
-                        <FormItem className='space-y-1'>
-                          <FormControl>
-                            <Input
-                              type='number'
-                              step='1'
-                              min='1'
-                              defaultValue={field.value || 1}
-                              onChange={(e) => {
-                                const n = parseFloat(e.target.value);
-                                if (!isNaN(n)) field.onChange(n);
-                              }}
-                              onBlur={(e) => {
-                                const n = parseFloat(e.target.value) || 1;
-                                field.onChange(n);
-                                e.target.value = String(n);
-                                field.onBlur();
-                              }}
-                              name={field.name}
-                              className='h-8 border-0 px-1 text-right shadow-none
-                                focus-visible:ring-0'
-                            />
-                          </FormControl>
-                          <FormMessage className='px-1 text-xs' />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                  <div className='bg-background px-2 py-1.5'>
-                    <FormField
-                      control={form.control}
-                      name={`line_items.${i}.rate`}
-                      render={({ field }) => (
-                        <FormItem className='space-y-1'>
-                          <FormControl>
-                            <Input
-                              type='number'
-                              step='1'
-                              min='0'
-                              defaultValue={field.value ?? 0}
-                              onChange={(e) => {
-                                const n = parseFloat(e.target.value);
-                                if (!isNaN(n)) field.onChange(n);
-                              }}
-                              onBlur={(e) => {
-                                const n = parseFloat(e.target.value) || 0;
-                                field.onChange(n);
-                                e.target.value = String(n);
-                                field.onBlur();
-                              }}
-                              name={field.name}
-                              className='h-8 border-0 px-1 text-right shadow-none
-                                focus-visible:ring-0'
-                            />
-                          </FormControl>
-                          <FormMessage className='px-1 text-xs' />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-                  <div className='bg-background px-2 py-1.5'>
-                    <Text
-                      as='p'
-                      size='sm'
-                      variant='muted'
-                      className='flex h-8 items-center justify-end pr-1'
-                    >
-                      ${(lineItems?.[i]?.amount ?? 0).toFixed(2)}
-                    </Text>
-                  </div>
-                  <div className='flex items-center justify-center bg-background'>
-                    <Button
-                      disabled={fields.length === 1}
-                      type='button'
-                      variant='outline'
-                      size='icon'
-                      className='h-7 w-7 text-muted-foreground hover:text-destructive'
-                      onClick={() => remove(i)}
-                    >
-                      <X className='h-3.5 w-3.5' />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {(lineItemArrayError || hasFieldErrors) && (
-            <Text as='p' size='sm' className='mt-1 text-destructive'>
-              {lineItemArrayError ?? 'Please fill in all required line item fields.'}
-            </Text>
-          )}
-        </div>
-
-        <div className='flex justify-end'>
-          <div className='w-64 space-y-2 rounded-md border p-4'>
-            <div className='flex justify-between text-sm'>
-              <span className='text-muted-foreground'>Subtotal</span>
-              <span>${subtotal.toFixed(2)}</span>
-            </div>
-            <div className='flex justify-between text-sm'>
-              <span className='text-muted-foreground'>Tax ({taxRatePct ?? 0}%)</span>
-              <span>${taxAmount.toFixed(2)}</span>
-            </div>
-            <Separator />
-            <div className='flex justify-between font-semibold'>
-              <span>Total</span>
-              <span>${total.toFixed(2)}</span>
-            </div>
-          </div>
-        </div>
+        )}
 
         <FormField
           control={form.control}
           name='notes'
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Notes / Payment Instructions</FormLabel>
+              <FormLabel>
+                {kind === 'quote'
+                  ? 'Notes / Scope Details'
+                  : 'Notes / Payment Instructions'}
+              </FormLabel>
               <FormControl>
                 <Textarea
-                  placeholder='Wire transfer details, payment terms, etc.'
+                  placeholder={
+                    kind === 'quote'
+                      ? 'Gate placement, post spacing, cleanup, etc.'
+                      : 'Wire transfer details, payment terms, etc.'
+                  }
                   rows={4}
                   {...field}
                 />
@@ -450,12 +371,18 @@ export function InvoiceForm({ clients, invoice }: Props) {
         <div className='flex gap-3'>
           <Button type='submit' disabled={isPending}>
             {isPending && <Spinner />}
-            {isPending ? 'Saving…' : invoice ? 'Save Changes' : 'Create Invoice'}
+            {isPending ? 'Saving…' : invoice ? 'Save Changes' : `Create ${noun}`}
           </Button>
           <Button
             type='button'
             variant='outline'
-            onClick={() => router.back()}
+            onClick={() =>
+              // In the side panel: back to the document's view, or a new one's form
+              // closes the panel
+              mode === 'panel' && invoice
+                ? go(`/invoicing/${kind}s/${invoice.id}`)
+                : router.back()
+            }
             disabled={isPending}
           >
             Cancel

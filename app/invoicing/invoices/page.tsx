@@ -1,4 +1,5 @@
 import type { Client, Invoice, InvoiceSnapshot } from '@/types/database';
+import { docDraftTotal, listDrafts, type DocDraftValues } from '@/lib/invoicing/drafts';
 import { computeIsStale } from '@/lib/invoicing/is-stale';
 import { InvoicesTable } from '@/components/invoicing/InvoicesTable';
 import { createAdminClient } from '@/utils/supabase/server-admin';
@@ -6,7 +7,7 @@ import { createAdminClient } from '@/utils/supabase/server-admin';
 export default async function InvoicesPage() {
   const supabase = createAdminClient();
 
-  const [{ data }, { data: allLogs }] = await Promise.all([
+  const [{ data }, { data: allLogs }, drafts] = await Promise.all([
     supabase
       .from('invoices')
       .select('*, clients(*)')
@@ -15,7 +16,26 @@ export default async function InvoicesPage() {
       .from('invoice_email_log')
       .select('invoice_id, sent_at, recipient_email, snapshot')
       .order('sent_at', { ascending: false }),
+    listDrafts<DocDraftValues>('invoice'),
   ]);
+
+  // An unsaved new invoice shows as a row at the top
+  const nd = drafts.newDraft;
+  const { data: draftClient } = nd?.values.client_id
+    ? await supabase
+        .from('clients')
+        .select('name')
+        .eq('id', nd.values.client_id)
+        .maybeSingle()
+    : { data: null };
+  const newDraft = nd
+    ? {
+        updated_at: nd.updated_at,
+        client_name: draftClient?.name ?? null,
+        issue_date: nd.values.issue_date ?? null,
+        total: docDraftTotal(nd.values),
+      }
+    : null;
 
   // Keep only the latest log per invoice (logs are already desc by sent_at)
   const latestLogMap = new Map<
@@ -48,5 +68,7 @@ export default async function InvoicesPage() {
     };
   });
 
-  return <InvoicesTable invoices={invoices} />;
+  return (
+    <InvoicesTable invoices={invoices} newDraft={newDraft} editedIds={drafts.editedIds} />
+  );
 }

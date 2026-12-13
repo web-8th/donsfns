@@ -4,6 +4,7 @@ import { Analytics } from '@vercel/analytics/next';
 
 import { MainWrapper } from '@/components/MainWrapper';
 import { Navbar } from '@/components/Navbar';
+import { PublicFooter } from '@/components/PublicFooter';
 import { SiteFooter } from '@/components/SiteFooter';
 import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from '@/components/ui/sonner';
@@ -233,7 +234,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <AuthProvider>
               <Navbar />
               <MainWrapper>{children}</MainWrapper>
-              <SiteFooter />
+              <PublicFooter>
+                <SiteFooter />
+              </PublicFooter>
               <Toaster />
               <Analytics />
             </AuthProvider>

@@ -1,3 +1,5 @@
+import { paymentInstructions } from '@/lib/invoicing/quote-email';
+import { owing } from '@/lib/invoicing/shared';
 import type { InvoiceSnapshot } from '@/types/database';
 
 const brand = {
@@ -61,6 +63,13 @@ export function buildInvoiceEmailHtml(snapshot: InvoiceSnapshot): string {
         <p style="margin:0;font-size:13px;color:${brand.dark};line-height:1.6;">${notes}</p>
       </div>`
     : '';
+
+  // Invoices made from an accepted quote: deposit paid, balance due, how to pay
+  const balanceSection =
+    snapshot.paid != null
+      ? `<p style="margin:0 0 4px;font-size:13px;color:${brand.dark};">Paid to date: <strong>${fmt(snapshot.paid)}</strong>. Balance due${snapshot.due_date ? ` by ${fmtDate(snapshot.due_date)}` : ''}: <strong>${fmt(owing(total, snapshot.paid))}</strong>.</p>
+        ${owing(total, snapshot.paid) > 0 ? paymentInstructions(owing(total, snapshot.paid), invoice_number, snapshot.etransfer_email ?? null) : ''}`
+      : '';
 
   const clientAddress = client.address
     ? `<p style="margin:2px 0;font-size:12px;color:${brand.mid};">${client.address}</p>`
@@ -171,6 +180,8 @@ export function buildInvoiceEmailHtml(snapshot: InvoiceSnapshot): string {
               </table>
             </td>
           </tr>
+
+          ${balanceSection ? `<tr><td style="padding:16px 32px 0;">${balanceSection}</td></tr>` : ''}
 
           <!-- Notes -->
           ${

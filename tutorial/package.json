@@ -1,0 +1,38 @@
+{
+  "name": "donsfns-tutorial",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check-gmail": "tsx scripts/check-gmail.ts",
+    "gmail-login": "tsx scripts/gmail-login.ts",
+    "record": "tsx record/run.ts",
+    "render": "tsx scripts/render.ts",
+    "seed": "tsx scripts/seed.ts",
+    "serve": "tsx scripts/serve.ts",
+    "sketch": "tsx scripts/sketch.ts",
+    "studio": "remotion studio",
+    "voice": "tsx scripts/voice.ts"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.549",
+    "@remotion/media-utils": "^4.0.549",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "remotion": "^4.0.549"
+  },
+  "devDependencies": {
+    "@supabase/ssr": "^0.10.3",
+    "@supabase/supabase-js": "^2.120.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "playwright": "^1.66.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
+  }
+}

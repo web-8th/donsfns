@@ -4,14 +4,19 @@ import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
+import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 const links = [
+  { href: '/invoicing/activity', label: 'Activity' },
+  { href: '/invoicing/quotes', label: 'Quotes' },
   { href: '/invoicing/invoices', label: 'Invoices' },
   { href: '/invoicing/clients', label: 'Clients' },
+  { href: '/invoicing/suppliers', label: 'Suppliers' },
+  { href: '/invoicing/settings', label: 'Settings' },
 ];
 
-export function InvoicingNav() {
+export function InvoicingNav({ unread = 0 }: { unread?: number }) {
   const path = usePathname();
 
   useEffect(() => {
@@ -35,6 +40,9 @@ export function InvoicingNav() {
             )}
           >
             {label}
+            {href === '/invoicing/activity' && unread > 0 && (
+              <Badge className='ml-1.5 h-5 min-w-5 px-1.5'>{unread}</Badge>
+            )}
           </Link>
         );
       })}

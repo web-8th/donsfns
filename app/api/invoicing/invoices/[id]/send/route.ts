@@ -1,12 +1,20 @@
 import { renderToBuffer, type DocumentProps } from '@react-pdf/renderer';
 import { createElement, type ReactElement } from 'react';
-import { Resend } from 'resend';
 
 import { revalidatePath } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 
 import { InvoicePDF } from '@/components/invoicing/InvoicePDF';
 import { buildInvoiceEmailHtml } from '@/lib/invoicing/email';
+import { sendDocument } from '@/lib/invoicing/send-document';
+import {
+  businessInfo,
+  etransferEmail,
+  getSettings,
+  logEmail,
+  paidToward,
+} from '@/lib/invoicing/server';
+import { GST_NUMBER_MISSING } from '@/lib/invoicing/shared';
 import type { Client, Invoice, InvoiceSnapshot, LineItem } from '@/types/database';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
@@ -34,6 +42,11 @@ export async function POST(
   const client = invoice.clients;
   const lineItems = invoice.line_items as unknown as LineItem[];
 
+  const settings = await getSettings(supabase);
+  if (invoice.tax_rate > 0 && !settings.gst_number) {
+    return NextResponse.json({ error: GST_NUMBER_MISSING }, { status: 400 });
+  }
+
   const snapshot: InvoiceSnapshot = {
     invoice_number: invoice.invoice_number,
     issue_date: invoice.issue_date,
@@ -43,6 +56,17 @@ export async function POST(
     total: invoice.total,
     notes: invoice.notes,
     line_items: lineItems,
+    gst_exempt: invoice.gst_exempt,
+    business: businessInfo(settings),
+    // Invoice from an accepted quote: show the deposit paid and ask for the balance
+    ...(invoice.quote_id && {
+      due_date: invoice.due_date,
+      paid: await paidToward(supabase, {
+        quote_id: invoice.quote_id,
+        invoice_id: invoice.id,
+      }),
+      etransfer_email: etransferEmail(settings),
+    }),
     client: {
       name: client.name,
       email: client.email,
@@ -51,69 +75,35 @@ export async function POST(
     },
   };
 
-  let pdfBuffer: Buffer;
-  try {
-    pdfBuffer = await renderToBuffer(
-      createElement(InvoicePDF, { snapshot }) as ReactElement<DocumentProps>
-    );
-  } catch (e) {
-    return NextResponse.json(
-      { error: `PDF generation failed: ${(e as Error).message}` },
-      { status: 500 }
-    );
-  }
-
-  const filePath = `invoices/${invoice.invoice_number}_${Date.now()}.pdf`;
-  const { error: uploadErr } = await supabase.storage
-    .from('donsfns_invoices')
-    .upload(filePath, pdfBuffer, { contentType: 'application/pdf', upsert: false });
-
-  if (uploadErr) {
-    return NextResponse.json(
-      { error: `Storage upload failed: ${uploadErr.message}` },
-      { status: 500 }
-    );
-  }
-
-  const resend = new Resend(process.env.RESEND_API_KEY);
-  const FROM_EMAIL = process.env.FROM_EMAIL ?? 'donsfences@web8th.com';
-
-  const { data: emailData, error: emailErr } = await resend.emails.send({
-    from: `Don's Fences & Services <${FROM_EMAIL}>`,
+  const now = new Date().toISOString();
+  const result = await sendDocument({
+    renderPdf: () =>
+      renderToBuffer(
+        createElement(InvoicePDF, { snapshot }) as ReactElement<DocumentProps>
+      ),
+    bucket: 'donsfns_invoices',
+    filePath: `invoices/${invoice.invoice_number}_${Date.now()}.pdf`,
     to: client.email,
     subject: `Invoice ${invoice.invoice_number} from Don's Fences & Services`,
     html: buildInvoiceEmailHtml(snapshot),
-    attachments: [
-      {
-        filename: `${invoice.invoice_number}.pdf`,
-        content: pdfBuffer,
-      },
-    ],
+    attachmentName: `${invoice.invoice_number}.pdf`,
+    log: { table: 'invoice_email_log', fk: { invoice_id: invoiceId }, snapshot },
+    sentAt: now,
   });
-
-  if (emailErr) {
-    return NextResponse.json(
-      { error: `Email send failed: ${emailErr.message}` },
-      { status: 500 }
-    );
-  }
-
-  const now = new Date().toISOString();
+  if (result.error) return NextResponse.json({ error: result.error }, { status: 500 });
 
   await supabase
     .from('invoices')
     .update({ status: 'sent', sent_at: now, updated_at: now })
     .eq('id', invoiceId);
-
-  await supabase.from('invoice_email_log').insert({
-    invoice_id: invoiceId,
-    sent_at: now,
-    resend_message_id: emailData?.id ?? null,
-    recipient_email: client.email,
-    snapshot,
-    pdf_path: filePath,
-    status: 'sent',
-  });
+  if (invoice.quote_id) {
+    await logEmail(supabase, {
+      job_id: invoice.job_id,
+      invoice_id: invoiceId,
+      kind: 'balance_request',
+      recipient_email: client.email,
+    });
+  }
 
   revalidatePath(`/invoicing/invoices/${invoiceId}`);
   revalidatePath('/invoicing/invoices');

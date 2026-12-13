@@ -1,8 +1,9 @@
 import { Document, Link, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 
 import type { InvoiceSnapshot } from '@/types/database';
+import { owing, qtyLabel, rateLabel } from '@/lib/invoicing/shared';
 
-const brand = {
+export const brand = {
   dark: '#3d3126',
   mid: '#8a7f6e',
   light: '#f5ede3',
@@ -10,7 +11,7 @@ const brand = {
   border: '#d4c9b8',
 };
 
-const styles = StyleSheet.create({
+export const styles = StyleSheet.create({
   page: {
     fontFamily: 'Helvetica',
     fontSize: 10,
@@ -199,30 +200,92 @@ const styles = StyleSheet.create({
   },
 });
 
-function fmt(n: number) {
-  return `$${n.toFixed(2)}`;
+export function fmt(n: number) {
+  return `$${Number(n).toFixed(2)}`;
 }
 
-function fmtDate(d: string) {
-  return new Date(d + 'T00:00:00').toLocaleDateString('en-CA', {
+export function fmtDate(d: string) {
+  return new Date(d.length === 10 ? d + 'T00:00:00' : d).toLocaleDateString('en-CA', {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
   });
 }
 
+export function PDFFooter() {
+  return (
+    <View style={styles.footer} fixed>
+      <Text style={styles.footerText}>Don&apos;s Fences & Services · </Text>
+      <Link src='https://maps.google.com/?q=67+Enderby+Mabel+Lk+Rd+Enderby+BC+V0E+1V4'>
+        <Text style={styles.footerText}>67 Enderby Mabel Lk Rd, Enderby, BC V0E 1V4</Text>
+      </Link>
+      <Text style={styles.footerText}> · </Text>
+      <Link src='https://donsfences.ca'>
+        <Text style={styles.footerText}>donsfences.ca</Text>
+      </Link>
+      <Text style={styles.footerText}> · Thank you for your business</Text>
+    </View>
+  );
+}
+
+/** Fields every document PDF (invoice, quote) needs. */
+export type DocumentPDFData = Omit<InvoiceSnapshot, 'invoice_number'>;
+
+interface DocumentPDFProps {
+  snapshot: DocumentPDFData;
+  title: string;
+  number: string;
+  partyLabel: string;
+  totalLabel: string;
+  // e.g. a split party's "Your share (50% of $X)"
+  subtotalLabel?: string;
+  // Extra rows under the issue date (e.g. "Valid until") and under the total (e.g. deposit)
+  metaRows?: { label: string; value: string }[];
+  totalsRows?: { label: string; value: string }[];
+  // Extra pages or sections after the totals (e.g. quote terms)
+  children?: React.ReactNode;
+}
+
 export function InvoicePDF({ snapshot }: { snapshot: InvoiceSnapshot }) {
-  const {
-    invoice_number,
-    issue_date,
-    line_items,
-    subtotal,
-    tax_rate,
-    tax_amount,
-    total,
-    notes,
-    client,
-  } = snapshot;
+  return (
+    <DocumentPDF
+      snapshot={snapshot}
+      title='INVOICE'
+      number={snapshot.invoice_number}
+      partyLabel='Bill To'
+      totalLabel={snapshot.paid != null ? 'Total' : 'Total Due'}
+      metaRows={
+        snapshot.due_date
+          ? [{ label: 'Due Date', value: fmtDate(snapshot.due_date) }]
+          : []
+      }
+      totalsRows={
+        snapshot.paid != null
+          ? [
+              { label: 'Paid', value: `-${fmt(snapshot.paid)}` },
+              { label: 'Balance Due', value: fmt(owing(snapshot.total, snapshot.paid)) },
+            ]
+          : []
+      }
+    />
+  );
+}
+
+/** Shared PDF layout: header, client block, line items, totals, notes, footer. */
+export function DocumentPDF({
+  snapshot,
+  title,
+  number,
+  partyLabel,
+  totalLabel,
+  subtotalLabel = 'Subtotal',
+  metaRows = [],
+  totalsRows = [],
+  children,
+}: DocumentPDFProps) {
+  const business = snapshot.business;
+  const { issue_date, line_items, subtotal, tax_rate, tax_amount, total, notes, client } =
+    snapshot;
 
   const taxPct = tax_rate ? (tax_rate * 100).toFixed(0) : '0';
 
@@ -241,17 +304,25 @@ export function InvoicePDF({ snapshot }: { snapshot: InvoiceSnapshot }) {
             <Link src='https://donsfences.ca'>
               <Text style={styles.companyTagline}>donsfences.ca</Text>
             </Link>
+            {[business?.phone, business?.email].filter(Boolean).map((v) => (
+              <Text key={v} style={styles.companyTagline}>
+                {v}
+              </Text>
+            ))}
+            {business?.gst_number && tax_rate > 0 && (
+              <Text style={styles.companyTagline}>GST #{business.gst_number}</Text>
+            )}
           </View>
           <View>
-            <Text style={styles.invoiceLabel}>INVOICE</Text>
-            <Text style={styles.invoiceNumber}>{invoice_number}</Text>
+            <Text style={styles.invoiceLabel}>{title}</Text>
+            <Text style={styles.invoiceNumber}>{number}</Text>
           </View>
         </View>
 
         {/* Bill to + Date */}
         <View style={styles.metaRow}>
           <View>
-            <Text style={styles.billToLabel}>Bill To</Text>
+            <Text style={styles.billToLabel}>{partyLabel}</Text>
             <Text style={styles.clientName}>{client.name}</Text>
             {client.address && <Text style={styles.clientDetail}>{client.address}</Text>}
             <Text style={styles.clientDetail}>{client.email}</Text>
@@ -260,6 +331,12 @@ export function InvoicePDF({ snapshot }: { snapshot: InvoiceSnapshot }) {
           <View style={styles.dateBlock}>
             <Text style={styles.dateLabel}>Issue Date</Text>
             <Text style={styles.dateValue}>{fmtDate(issue_date)}</Text>
+            {metaRows.map((r) => (
+              <View key={r.label} style={{ alignItems: 'flex-end', marginTop: 8 }}>
+                <Text style={styles.dateLabel}>{r.label}</Text>
+                <Text style={styles.dateValue}>{r.value}</Text>
+              </View>
+            ))}
           </View>
         </View>
 
@@ -271,10 +348,14 @@ export function InvoicePDF({ snapshot }: { snapshot: InvoiceSnapshot }) {
           <Text style={[styles.tableHeaderText, styles.colAmount]}>Amount</Text>
         </View>
         {line_items.map((item, i) => (
-          <View key={i} style={[styles.tableRow, i % 2 === 1 ? styles.tableRowAlt : {}]}>
+          <View
+            key={i}
+            style={[styles.tableRow, i % 2 === 1 ? styles.tableRowAlt : {}]}
+            wrap={false}
+          >
             <Text style={[styles.cellText, styles.colDesc]}>{item.description}</Text>
-            <Text style={[styles.cellText, styles.colQty]}>{item.quantity}</Text>
-            <Text style={[styles.cellText, styles.colRate]}>{fmt(item.rate)}</Text>
+            <Text style={[styles.cellText, styles.colQty]}>{qtyLabel(item)}</Text>
+            <Text style={[styles.cellText, styles.colRate]}>{rateLabel(item)}</Text>
             <Text style={[styles.cellText, styles.colAmount]}>{fmt(item.amount)}</Text>
           </View>
         ))}
@@ -282,19 +363,33 @@ export function InvoicePDF({ snapshot }: { snapshot: InvoiceSnapshot }) {
         {/* Totals */}
         <View style={styles.totalsBlock}>
           <View style={styles.totalsRow}>
-            <Text style={styles.totalsLabel}>Subtotal</Text>
+            <Text style={styles.totalsLabel}>{subtotalLabel}</Text>
             <Text style={styles.totalsValue}>{fmt(subtotal)}</Text>
           </View>
-          {tax_rate != null && tax_rate > 0 && (
+          {snapshot.gst_exempt ? (
             <View style={styles.totalsRow}>
-              <Text style={styles.totalsLabel}>Tax ({taxPct}%)</Text>
-              <Text style={styles.totalsValue}>{fmt(tax_amount)}</Text>
+              <Text style={styles.totalsLabel}>GST</Text>
+              <Text style={styles.totalsValue}>Exempt</Text>
             </View>
+          ) : (
+            tax_rate != null &&
+            tax_rate > 0 && (
+              <View style={styles.totalsRow}>
+                <Text style={styles.totalsLabel}>GST ({taxPct}%)</Text>
+                <Text style={styles.totalsValue}>{fmt(tax_amount)}</Text>
+              </View>
+            )
           )}
           <View style={styles.totalFinalRow}>
-            <Text style={styles.totalFinalLabel}>Total Due</Text>
+            <Text style={styles.totalFinalLabel}>{totalLabel}</Text>
             <Text style={styles.totalFinalValue}>{fmt(total)}</Text>
           </View>
+          {totalsRows.map((r) => (
+            <View key={r.label} style={[styles.totalsRow, { marginTop: 6 }]}>
+              <Text style={styles.totalsLabel}>{r.label}</Text>
+              <Text style={styles.totalsValue}>{r.value}</Text>
+            </View>
+          ))}
         </View>
 
         {/* Notes */}
@@ -305,21 +400,9 @@ export function InvoicePDF({ snapshot }: { snapshot: InvoiceSnapshot }) {
           </View>
         )}
 
-        {/* Footer */}
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>Don&apos;s Fences & Services · </Text>
-          <Link src='https://maps.google.com/?q=67+Enderby+Mabel+Lk+Rd+Enderby+BC+V0E+1V4'>
-            <Text style={styles.footerText}>
-              67 Enderby Mabel Lk Rd, Enderby, BC V0E 1V4
-            </Text>
-          </Link>
-          <Text style={styles.footerText}> · </Text>
-          <Link src='https://donsfences.ca'>
-            <Text style={styles.footerText}>donsfences.ca</Text>
-          </Link>
-          <Text style={styles.footerText}> · Thank you for your business</Text>
-        </View>
+        <PDFFooter />
       </Page>
+      {children}
     </Document>
   );
 }

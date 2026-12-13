@@ -13,7 +13,7 @@ import { useMemo, useState, useTransition } from 'react';
 
 import { useRouter } from 'next/navigation';
 
-import type { Client } from '@/types/database';
+import type { ListDrafts, Client } from '@/types/database';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -47,11 +47,19 @@ import {
 } from '@/components/ui/table';
 
 import { ClientDialog } from './ClientDialog';
+import { DraftBadge, DraftRow } from './DraftRow';
 import { ContactClientDialog } from './ContactClientDialog';
 
 type SearchBy = 'name' | 'email' | 'phone';
 
-export function ClientsTable({ clients }: { clients: Client[] }) {
+export function ClientsTable({
+  clients,
+  drafts = { newDraft: null, editedIds: [] },
+}: {
+  clients: Client[];
+  // Autosaved, unsubmitted dialog state: a new client and edits to existing ones
+  drafts?: ListDrafts<Client>;
+}) {
   const router = useRouter();
   const { toast } = useToast();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -63,6 +71,7 @@ export function ClientsTable({ clients }: { clients: Client[] }) {
   const [searchValue, setSearchValue] = useState('');
 
   const hasSearch = searchValue.trim() !== '';
+  const newDraft = hasSearch ? null : drafts.newDraft;
 
   const filtered = useMemo(() => {
     if (!hasSearch) return clients;
@@ -189,7 +198,30 @@ export function ClientsTable({ clients }: { clients: Client[] }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {clients.length === 0 && (
+            {newDraft && (
+              <DraftRow
+                draftKey='client:new'
+                updatedAt={newDraft.updated_at}
+                onResume={openCreate}
+              >
+                <TableCell className='font-medium'>
+                  <div className='flex flex-wrap items-center gap-1.5'>
+                    {newDraft.values.name || 'Untitled'}
+                    <DraftBadge />
+                  </div>
+                </TableCell>
+                <TableCell className='text-muted-foreground'>
+                  {newDraft.values.email || '—'}
+                </TableCell>
+                <TableCell className='text-muted-foreground'>
+                  {newDraft.values.phone || '—'}
+                </TableCell>
+                <TableCell className='max-w-[200px] truncate text-muted-foreground'>
+                  {newDraft.values.address || '—'}
+                </TableCell>
+              </DraftRow>
+            )}
+            {clients.length === 0 && !newDraft && (
               <TableRow>
                 <TableCell
                   colSpan={5}
@@ -215,7 +247,26 @@ export function ClientsTable({ clients }: { clients: Client[] }) {
                 className='cursor-pointer'
                 onClick={() => setContactTarget(c)}
               >
-                <TableCell className='font-medium'>{c.name}</TableCell>
+                <TableCell className='font-medium'>
+                  <div className='flex flex-wrap items-center gap-1.5'>
+                    {c.name}
+                    {drafts.editedIds.includes(c.id) && (
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='sm'
+                        className='h-auto p-0 hover:bg-transparent'
+                        aria-label={`Resume unsaved changes to ${c.name}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openEdit(c);
+                        }}
+                      >
+                        <DraftBadge changes className='cursor-pointer' />
+                      </Button>
+                    )}
+                  </div>
+                </TableCell>
                 <TableCell>{c.email}</TableCell>
                 <TableCell className='text-muted-foreground'>{c.phone ?? '—'}</TableCell>
                 <TableCell className='max-w-[200px] truncate text-muted-foreground'>
