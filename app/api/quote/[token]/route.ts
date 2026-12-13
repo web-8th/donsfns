@@ -4,7 +4,10 @@ import { z } from 'zod';
 import { getPublicQuote } from '@/lib/invoicing/public-quote';
 import { buildQuoteAcceptedHtml, esc } from '@/lib/invoicing/quote-email';
 import {
+  etransferEmail,
+  getSettings,
   logActivity,
+  logEmail,
   QUOTES_BUCKET,
   renderQuotePdf,
   sendEmail,
@@ -125,13 +128,26 @@ export async function POST(
     const attachment = [
       { filename: `${s.quote_number}-signed.pdf`, content: signed!.pdf },
     ];
-    const { error: custErr } = await sendEmail(
+    // Signed copy and the deposit request in one email
+    const { data: sent, error: custErr } = await sendEmail(
       s.client.email,
-      `Quote ${s.quote_number} accepted: your signed copy`,
-      buildQuoteAcceptedHtml(s, `${request.nextUrl.origin}/quote/${token}`),
+      `Quote ${s.quote_number} accepted: signed copy and deposit details`,
+      buildQuoteAcceptedHtml(
+        s,
+        `${request.nextUrl.origin}/quote/${token}`,
+        etransferEmail(await getSettings(db))
+      ),
       attachment
     );
     if (custErr) console.error('Signed copy to customer failed:', custErr.message);
+    else {
+      await logEmail(db, {
+        ...ref,
+        kind: 'deposit_request',
+        recipient_email: s.client.email,
+        resend_message_id: sent?.id,
+      });
+    }
     // Don always gets the signed copy, whatever his notification setting
     const don = process.env.TO_EMAIL;
     if (don) {

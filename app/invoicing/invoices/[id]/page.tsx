@@ -3,7 +3,16 @@ import { ChevronLeft, Info, Pencil } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import type { Client, Invoice, InvoiceEmailLog, InvoiceSnapshot } from '@/types/database';
+import type {
+  Client,
+  Invoice,
+  InvoiceEmailLog,
+  InvoiceSnapshot,
+  Payment,
+} from '@/types/database';
+import { PaymentsPanel } from '@/components/invoicing/PaymentsPanel';
+import { etransferEmail, getSettings } from '@/lib/invoicing/server';
+import { owing, paymentRequestText, round2 } from '@/lib/invoicing/shared';
 import { computeIsStale } from '@/lib/invoicing/is-stale';
 import { LineItemsSummary } from '@/components/invoicing/LineItemsSummary';
 import { SentHistory } from '@/components/invoicing/SentHistory';
@@ -21,18 +30,26 @@ export default async function InvoiceDetailPage({
   const { id } = await params;
   const supabase = createAdminClient();
 
-  const [{ data: raw }, { data: logData }] = await Promise.all([
-    supabase.from('invoices').select('*, clients(*)').eq('id', id).single(),
+  const [{ data: raw }, { data: logData }, settings] = await Promise.all([
+    supabase
+      .from('invoices')
+      .select('*, clients(*), quotes(quote_number)')
+      .eq('id', id)
+      .single(),
     supabase
       .from('invoice_email_log')
       .select('*')
       .eq('invoice_id', id)
       .order('sent_at', { ascending: false }),
+    getSettings(supabase),
   ]);
 
   if (!raw) notFound();
 
-  const invoice = raw as unknown as Invoice & { clients: Client };
+  const invoice = raw as unknown as Invoice & {
+    clients: Client;
+    quotes: { quote_number: string } | null;
+  };
   const client = invoice.clients;
   const logs = (logData ?? []) as unknown as InvoiceEmailLog[];
 
@@ -42,6 +59,21 @@ export default async function InvoiceDetailPage({
     : null;
 
   const isStale = computeIsStale(invoice, latestSnapshot);
+
+  // Payments on this invoice, plus the deposit paid on the quote it came from
+  const { data: payData } = await supabase
+    .from('payments')
+    .select('*')
+    .eq('status', 'received')
+    .or(
+      [`invoice_id.eq.${id}`, invoice.quote_id && `quote_id.eq.${invoice.quote_id}`]
+        .filter(Boolean)
+        .join(',')
+    )
+    .order('received_at');
+  const payments = (payData ?? []) as Payment[];
+  const paid = round2(payments.reduce((t, p) => t + Number(p.amount), 0));
+  const balance = owing(invoice.total, paid);
 
   return (
     <div className='space-y-4'>
@@ -87,6 +119,19 @@ export default async function InvoiceDetailPage({
             </div>
             <Text variant='muted' size='sm' className='mt-1'>
               Issued {format(new Date(invoice.issue_date + 'T00:00:00'), 'MMMM d, yyyy')}
+              {invoice.due_date &&
+                ` · Due ${format(new Date(invoice.due_date + 'T00:00:00'), 'MMMM d, yyyy')}`}
+              {invoice.quote_id && invoice.quotes && (
+                <>
+                  {' · From '}
+                  <Link
+                    href={`/invoicing/quotes/${invoice.quote_id}`}
+                    className='font-mono underline-offset-4 hover:underline'
+                  >
+                    {invoice.quotes.quote_number}
+                  </Link>
+                </>
+              )}
             </Text>
           </div>
           <div className='flex flex-col items-end gap-1 w-full'>
@@ -181,6 +226,33 @@ export default async function InvoiceDetailPage({
             )}
           </div>
         </div>
+
+        {(invoice.status === 'sent' || invoice.quote_id) && (
+          <PaymentsPanel
+            payments={payments}
+            target={{ invoice_id: id }}
+            dueLabel='Balance'
+            due={balance}
+            paid={paid}
+            reminders={
+              invoice.due_date
+                ? {
+                    table: 'invoices',
+                    id,
+                    paused: invoice.reminders_paused,
+                    count: invoice.reminder_count,
+                  }
+                : undefined
+            }
+            requestText={paymentRequestText({
+              name: client.name,
+              kind: 'balance',
+              number: invoice.invoice_number,
+              amount: balance,
+              etransferEmail: etransferEmail(settings),
+            })}
+          />
+        )}
 
         <LineItemsSummary {...invoice} />
 

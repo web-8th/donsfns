@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { format } from 'date-fns';
+import { Copy } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 import { Text } from '@/components/Text';
@@ -24,9 +25,42 @@ interface Props {
   isStale: boolean;
   total: number;
   depositAmount: number;
+  depositDue: number;
+  etransferEmail: string | null;
+  quoteNumber: string;
   hasSketch: boolean;
   signatureName: string | null;
   acceptedAt: string | null;
+}
+
+function CopyRow({ label, value }: { label: string; value: string }) {
+  const { toast } = useToast();
+  return (
+    <div
+      className='flex items-center justify-between gap-4 border-t py-2 first:border-t-0'
+    >
+      <div>
+        <Text size='xs' variant='muted'>
+          {label}
+        </Text>
+        <Text size='sm' className='font-medium break-all'>
+          {value}
+        </Text>
+      </div>
+      <Button
+        variant='outline'
+        size='sm'
+        aria-label={`Copy ${label}`}
+        onClick={async () => {
+          await navigator.clipboard.writeText(value);
+          toast.success(`${label} copied.`);
+        }}
+      >
+        <Copy />
+        Copy
+      </Button>
+    </div>
+  );
 }
 
 export function QuoteResponse(p: Props) {
@@ -58,17 +92,45 @@ export function QuoteResponse(p: Props) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Quote accepted</CardTitle>
+          <CardTitle>
+            {p.depositDue > 0
+              ? 'Quote accepted. Next step: your deposit'
+              : 'Deposit received'}
+          </CardTitle>
         </CardHeader>
-        <CardContent className='space-y-2'>
+        <CardContent className='space-y-4'>
           <Text size='sm' variant='muted'>
             Signed by {p.signatureName}
             {p.acceptedAt && ` on ${format(new Date(p.acceptedAt), 'MMMM d, yyyy')}`}.
             Your signed copy was emailed to you.
           </Text>
+          {p.depositDue > 0 ? (
+            <>
+              <Text size='sm'>
+                Open your banking app and send an Interac e-Transfer with the details
+                below, or pay by cheque made out to Don&apos;s Fences &amp; Services.
+                Materials are ordered once the deposit is received.
+              </Text>
+              <div className='rounded-md border px-4 py-2'>
+                {p.etransferEmail && <CopyRow label='Send to' value={p.etransferEmail} />}
+                <CopyRow label='Amount' value={p.depositDue.toFixed(2)} />
+                <CopyRow label='Message' value={p.quoteNumber} />
+              </div>
+            </>
+          ) : (
+            <Text size='sm'>Thank you. Don will be in touch to schedule the work.</Text>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (p.status === 'cancelled') {
+    return (
+      <Card>
+        <CardContent>
           <Text size='sm'>
-            Don will send you the deposit details ({money(p.depositAmount)}). Materials
-            are ordered once the deposit is received.
+            This quote was cancelled. Contact Don if you have questions.
           </Text>
         </CardContent>
       </Card>

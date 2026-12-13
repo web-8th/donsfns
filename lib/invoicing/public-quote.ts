@@ -1,5 +1,11 @@
 import { computeIsStale } from '@/lib/invoicing/is-stale';
-import { signSketches } from '@/lib/invoicing/server';
+import {
+  etransferEmail,
+  getSettings,
+  paidToward,
+  signSketches,
+} from '@/lib/invoicing/server';
+import { owing } from '@/lib/invoicing/shared';
 import type { Quote, QuoteSnapshot, Sketch } from '@/types/database';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
@@ -81,6 +87,12 @@ export async function getPublicQuote(token: string) {
     change_requested_at: quote.change_requested_at,
     snapshot,
     sketches: await signSketches(db, snapshot.sketches ?? []),
+    // After acceptance: what's left of the deposit and where to send it
+    depositDue:
+      quote.status === 'accepted'
+        ? owing(snapshot.deposit_amount, await paidToward(db, { quote_id: quote.id }))
+        : snapshot.deposit_amount,
+    etransferEmail: etransferEmail(await getSettings(db)),
     pdfPath: quote.signed_pdf_path ?? (log?.pdf_path as string | null) ?? null,
     canRespond: quote.status === 'sent' && !isExpired && !isStale,
     isExpired,

@@ -5,6 +5,8 @@ import { buildQuoteEmailHtml } from '@/lib/invoicing/quote-email';
 import { sendDocument } from '@/lib/invoicing/send-document';
 import {
   buildQuoteSnapshot,
+  ETRANSFER_MISSING,
+  etransferEmail,
   getSettings,
   GST_NUMBER_MISSING,
   QUOTES_BUCKET,
@@ -47,6 +49,9 @@ export async function POST(
   const settings = await getSettings(db);
   if (quote.tax_rate > 0 && !settings.gst_number) {
     return NextResponse.json({ error: GST_NUMBER_MISSING }, { status: 400 });
+  }
+  if (!etransferEmail(settings)) {
+    return NextResponse.json({ error: ETRANSFER_MISSING }, { status: 400 });
   }
 
   const now = new Date();

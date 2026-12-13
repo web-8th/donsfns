@@ -10,6 +10,7 @@ import { round2, TERMS } from '@/lib/invoicing/shared';
 import type {
   BusinessSettings,
   Client,
+  EmailKind,
   Quote,
   QuoteSnapshot,
   Sketch,
@@ -225,4 +226,47 @@ export async function logActivity(
     buildDonNoticeHtml(a.message, `${siteUrl()}/invoicing/${path}`)
   );
   if (error) console.error('Activity email failed:', error.message);
+}
+
+/** Where customers send e-Transfers: Settings, else the ETRANSFER_EMAIL env var. */
+export const etransferEmail = (s: BusinessSettings) =>
+  s.etransfer_email || process.env.ETRANSFER_EMAIL || null;
+
+export const ETRANSFER_MISSING =
+  'Add your e-Transfer email in Settings before sending a quote, so customers know where to send the deposit.';
+
+/**
+ * Money received toward one customer's share of a job: payments on their quote, plus
+ * payments on the invoice made from it (or on a standalone invoice).
+ */
+export async function paidToward(
+  db: DB,
+  ref: { quote_id?: string | null; invoice_id?: string | null }
+) {
+  const or = [
+    ref.quote_id && `quote_id.eq.${ref.quote_id}`,
+    ref.invoice_id && `invoice_id.eq.${ref.invoice_id}`,
+  ].filter(Boolean);
+  if (!or.length) return 0;
+  const { data } = await db
+    .from('payments')
+    .select('amount')
+    .eq('status', 'received')
+    .or(or.join(','));
+  return round2((data ?? []).reduce((t, p) => t + Number(p.amount), 0));
+}
+
+export async function logEmail(
+  db: DB,
+  e: {
+    job_id: string;
+    quote_id?: string;
+    invoice_id?: string;
+    kind: EmailKind;
+    recipient_email: string;
+    resend_message_id?: string;
+  }
+) {
+  const { error } = await db.from('email_log').insert(e);
+  if (error) console.error('email_log insert failed:', error.message);
 }

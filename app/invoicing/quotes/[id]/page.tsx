@@ -4,11 +4,21 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
-import type { Client, JobCostItem, Quote, QuoteEmailLog, Sketch } from '@/types/database';
+import type {
+  Client,
+  JobCostItem,
+  Payment,
+  Quote,
+  QuoteEmailLog,
+  Sketch,
+} from '@/types/database';
+import { PaymentsPanel } from '@/components/invoicing/PaymentsPanel';
 import { LineItemsSummary } from '@/components/invoicing/LineItemsSummary';
 import {
+  CancelQuoteButton,
   CopyQuoteLinkButton,
   DeleteDraftQuoteButton,
+  MarkCompleteButton,
   SignedPdfLink,
 } from '@/components/invoicing/QuoteAdminActions';
 import { QuoteStatusBadge } from '@/components/invoicing/QuoteStatusBadge';
@@ -17,8 +27,14 @@ import { SentHistory } from '@/components/invoicing/SentHistory';
 import { Text } from '@/components/Text';
 import { Button } from '@/components/ui/button';
 import { computeIsStale } from '@/lib/invoicing/is-stale';
-import { signSketches } from '@/lib/invoicing/server';
-import { costPrice, money, round2 } from '@/lib/invoicing/shared';
+import { etransferEmail, getSettings, signSketches } from '@/lib/invoicing/server';
+import {
+  costPrice,
+  money,
+  owing,
+  paymentRequestText,
+  round2,
+} from '@/lib/invoicing/shared';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 const when = (iso: string) => format(new Date(iso), "MMM d, yyyy 'at' h:mm a");
@@ -59,22 +75,37 @@ export default async function QuoteDetailPage({
 }) {
   const { id } = await params;
   const db = createAdminClient();
-  const [{ data: raw }, { data: logData }] = await Promise.all([
-    db
-      .from('quotes')
-      .select('*, clients(*), jobs(status, sketches, job_cost_items(*))')
-      .eq('id', id)
-      .single(),
-    db
-      .from('quote_email_log')
-      .select('*')
-      .eq('quote_id', id)
-      .order('sent_at', { ascending: false }),
-  ]);
+  const [{ data: raw }, { data: logData }, { data: payData }, settings] =
+    await Promise.all([
+      db
+        .from('quotes')
+        .select(
+          '*, clients(*), invoices(id, invoice_number), jobs(status, sketches, job_cost_items(*))'
+        )
+        .eq('id', id)
+        .single(),
+      db
+        .from('quote_email_log')
+        .select('*')
+        .eq('quote_id', id)
+        .order('sent_at', { ascending: false }),
+      db
+        .from('payments')
+        .select('*')
+        .eq('quote_id', id)
+        .eq('status', 'received')
+        .order('received_at'),
+      getSettings(db),
+    ]);
   if (!raw) notFound();
 
   const quote = raw as unknown as Quote & {
     clients: Client;
+    // Unique FK: PostgREST embeds it as one object (or null), older versions as an array
+    invoices:
+      | { id: string; invoice_number: string }
+      | { id: string; invoice_number: string }[]
+      | null;
     jobs: { status: string; sketches: Sketch[]; job_cost_items: JobCostItem[] };
   };
   const client = quote.clients;
@@ -87,6 +118,11 @@ export default async function QuoteDetailPage({
   const sketches = await signSketches(db, quote.jobs.sketches ?? []);
   const costs = quote.jobs.job_cost_items ?? [];
   const materialCost = round2(costs.reduce((s, c) => s + Number(c.cost), 0));
+  const payments = (payData ?? []) as Payment[];
+  const paid = round2(payments.reduce((t, p) => t + Number(p.amount), 0));
+  const invoice = [quote.invoices ?? []].flat()[0] ?? null;
+  const deposit = quote.accepted_snapshot?.deposit_amount ?? 0;
+  const depositDue = owing(deposit, paid);
 
   return (
     <div className='space-y-4'>
@@ -127,6 +163,21 @@ export default async function QuoteDetailPage({
             </Text>
           </div>
           <div className='flex flex-wrap gap-2'>
+            {['sent', 'changes_requested'].includes(quote.status) ||
+            (quote.status === 'accepted' && !invoice) ? (
+              <CancelQuoteButton quoteId={id} number={quote.quote_number} paid={paid} />
+            ) : null}
+            {quote.status === 'accepted' && !invoice && (
+              <MarkCompleteButton quoteId={id} />
+            )}
+            {invoice && (
+              <Button variant='outline' asChild>
+                <Link href={`/invoicing/invoices/${invoice.id}`}>
+                  <FileText />
+                  Invoice {invoice.invoice_number}
+                </Link>
+              </Button>
+            )}
             {quote.status === 'draft' && (
               <DeleteDraftQuoteButton quoteId={id} number={quote.quote_number} />
             )}
@@ -176,6 +227,16 @@ export default async function QuoteDetailPage({
                 {when(quote.accepted_at)} by {quote.signature_name}
               </Row>
             )}
+            {quote.status === 'cancelled' && quote.cancelled_at && (
+              <>
+                <Row label='Cancelled'>{when(quote.cancelled_at)}</Row>
+                {paid > 0 && (
+                  <Row label='Refund owed'>
+                    {money(owing(paid, quote.cancel_fee))} (fee {money(quote.cancel_fee)})
+                  </Row>
+                )}
+              </>
+            )}
             {quote.signed_pdf_path && (
               <Row label='Signed copy'>
                 <SignedPdfLink quoteId={id} path={quote.signed_pdf_path} />
@@ -207,6 +268,29 @@ export default async function QuoteDetailPage({
               Edit the quote and resend it. The customer can accept the new version.
             </Text>
           </div>
+        )}
+
+        {quote.status === 'accepted' && !invoice && (
+          <PaymentsPanel
+            payments={payments}
+            target={{ quote_id: id }}
+            dueLabel='Deposit'
+            due={depositDue}
+            paid={paid}
+            reminders={{
+              table: 'quotes',
+              id,
+              paused: quote.reminders_paused,
+              count: quote.reminder_count,
+            }}
+            requestText={paymentRequestText({
+              name: client.name,
+              kind: 'deposit',
+              number: quote.quote_number,
+              amount: depositDue,
+              etransferEmail: etransferEmail(settings),
+            })}
+          />
         )}
 
         <div className='space-y-4'>

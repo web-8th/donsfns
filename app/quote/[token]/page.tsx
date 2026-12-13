@@ -173,6 +173,9 @@ export default async function PublicQuotePage({
         isStale={quote.isStale}
         total={s.total}
         depositAmount={s.deposit_amount}
+        depositDue={quote.depositDue}
+        etransferEmail={quote.etransferEmail}
+        quoteNumber={s.quote_number}
         hasSketch={quote.sketches.length > 0}
         signatureName={quote.signature_name}
         acceptedAt={quote.accepted_at}

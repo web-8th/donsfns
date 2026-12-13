@@ -48,13 +48,93 @@ export function buildQuoteEmailHtml(s: QuoteSnapshot, link: string) {
   );
 }
 
-export function buildQuoteAcceptedHtml(s: QuoteSnapshot, link: string) {
+/**
+ * How to pay. Phase 1: Interac e-Transfer or cheque, recorded by Don.
+ * [PLACEHOLDER] payment request wording pending from Don.
+ */
+export function paymentInstructions(
+  amount: number,
+  reference: string,
+  etransfer: string | null
+) {
+  const row = (k: string, v: string) =>
+    `<tr><td style="padding:4px 0;color:#8a7f6e;">${k}</td><td style="padding:4px 0;text-align:right;font-weight:bold;">${v}</td></tr>`;
+  return `
+    <div style="border:1px solid #d4c9b8;background:#f5ede3;padding:1rem 1.25rem;margin:1.25rem 0;">
+      <p style="margin:0 0 0.5rem;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#8a7f6e;">How to pay</p>
+      <table width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;">
+        ${row('Amount', money(amount))}
+        ${etransfer ? row('Interac e-Transfer to', esc(etransfer)) : ''}
+        ${row('Message / memo', esc(reference))}
+      </table>
+      <p style="margin:0.75rem 0 0;font-size:12px;color:#8a7f6e;">Or pay by cheque made out to Don's Fences &amp; Services. Please write ${esc(reference)} on it.</p>
+    </div>`;
+}
+
+/** Signed copy + deposit request, sent when the customer accepts. */
+export function buildQuoteAcceptedHtml(
+  s: QuoteSnapshot,
+  link: string,
+  etransfer: string | null
+) {
   return emailLayout(
     'Quote accepted',
     `<p>Hi ${esc(s.client.name)},</p>
      <p>Thanks for accepting quote ${s.quote_number} (${money(s.total)}). Your signed copy, including the approved fence sketch, is attached.</p>
+     <p><strong>Next step: the deposit.</strong> Materials are ordered once it is received.</p>
+     ${paymentInstructions(s.deposit_amount, s.quote_number, etransfer)}
      ${emailButton(link, 'View your quote')}`,
     s.business
+  );
+}
+
+export function buildDepositReminderHtml(
+  s: QuoteSnapshot,
+  link: string,
+  etransfer: string | null,
+  amount: number
+) {
+  return emailLayout(
+    'Deposit reminder',
+    `<p>Hi ${esc(s.client.name)},</p>
+     <p>A friendly reminder that the deposit for quote ${s.quote_number} hasn't arrived yet. Materials are ordered once it is received. If you've already sent it, thank you, and please ignore this email.</p>
+     ${paymentInstructions(amount, s.quote_number, etransfer)}
+     ${emailButton(link, 'View your quote')}`,
+    s.business
+  );
+}
+
+export function buildBalanceReminderHtml(p: {
+  clientName: string;
+  number: string;
+  balance: number;
+  dueDate: string;
+  etransfer: string | null;
+  business?: BusinessInfo;
+}) {
+  return emailLayout(
+    'Payment reminder',
+    `<p>Hi ${esc(p.clientName)},</p>
+     <p>A friendly reminder that invoice ${p.number} was due on ${fmtLongDate(p.dueDate)} and has a balance of <strong>${money(p.balance)}</strong>. If you've already sent it, thank you, and please ignore this email.</p>
+     ${paymentInstructions(p.balance, p.number, p.etransfer)}`,
+    p.business
+  );
+}
+
+export function buildCancellationHtml(p: {
+  s: QuoteSnapshot;
+  paid: number;
+  fee: number;
+  refund: number;
+}) {
+  const money_ = p.paid
+    ? `<p>You paid ${money(p.paid)}.${p.fee ? ` A restocking fee of ${money(p.fee)} covers materials already brought in.` : ''} ${p.refund ? `Don will refund <strong>${money(p.refund)}</strong> by e-Transfer.` : ''}</p>`
+    : '';
+  return emailLayout(
+    'Quote cancelled',
+    `<p>Hi ${esc(p.s.client.name)},</p>
+     <p>Quote ${p.s.quote_number} has been cancelled.</p>${money_}`,
+    p.s.business
   );
 }
 

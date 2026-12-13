@@ -1,7 +1,7 @@
 'use client';
 
-import { useTransition } from 'react';
-import { Copy, Trash2 } from 'lucide-react';
+import { useState, useTransition } from 'react';
+import { Ban, CircleCheck, Copy, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 import {
@@ -15,8 +15,13 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { Text } from '@/components/Text';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/hooks/use-toast';
+import { money } from '@/lib/invoicing/shared';
 
 export function CopyQuoteLinkButton({ token }: { token: string }) {
   const { toast } = useToast();
@@ -103,5 +108,132 @@ export function SignedPdfLink({ quoteId, path }: { quoteId: string; path: string
     >
       Download PDF
     </Button>
+  );
+}
+
+export function MarkCompleteButton({ quoteId }: { quoteId: string }) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [isPending, startTransition] = useTransition();
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button disabled={isPending}>
+          {isPending ? <Spinner /> : <CircleCheck />}
+          Mark Complete
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Job done?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This makes a draft invoice from the accepted quote, due in 7 days, with the
+            deposit shown as paid. Add any extras, then send it to ask for the balance.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={() =>
+              startTransition(async () => {
+                const res = await fetch(`/api/invoicing/quotes/${quoteId}/complete`, {
+                  method: 'POST',
+                });
+                const { id, error } = await res.json();
+                if (!res.ok || !id) {
+                  toast.error(
+                    error ?? 'Something went wrong. Please try again or refresh.'
+                  );
+                  return;
+                }
+                router.push(`/invoicing/invoices/${id}`);
+              })
+            }
+          >
+            Create Invoice
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+export function CancelQuoteButton({
+  quoteId,
+  number,
+  paid,
+}: {
+  quoteId: string;
+  number: string;
+  paid: number;
+}) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [isPending, startTransition] = useTransition();
+  const [fee, setFee] = useState('0');
+  const feeN = Number(fee) || 0;
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant='outline' disabled={isPending}>
+          <Ban />
+          Cancel Quote
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Cancel {number}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            The customer can no longer accept it.
+            {paid > 0 &&
+              ` They paid ${money(paid)}. If materials were already brought in, keep a restocking fee; the rest is refunded by e-Transfer.`}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {paid > 0 && (
+          <div className='space-y-1.5'>
+            <Label htmlFor='cancel-fee'>Restocking fee</Label>
+            <Input
+              id='cancel-fee'
+              type='number'
+              inputMode='decimal'
+              step='0.01'
+              min='0'
+              max={paid}
+              value={fee}
+              onChange={(e) => setFee(e.target.value)}
+            />
+            <Text size='xs' variant='muted'>
+              Refund owed: {money(Math.max(0, paid - feeN))}
+            </Text>
+          </div>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel>Keep Quote</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={feeN < 0 || feeN > paid}
+            onClick={() =>
+              startTransition(async () => {
+                const res = await fetch(`/api/invoicing/quotes/${quoteId}/cancel`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ fee: feeN }),
+                });
+                const { error } = await res.json();
+                if (!res.ok) {
+                  toast.error(
+                    error ?? 'Something went wrong. Please try again or refresh.'
+                  );
+                  return;
+                }
+                toast.success(`Quote ${number} cancelled.`);
+                router.refresh();
+              })
+            }
+          >
+            Cancel Quote
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

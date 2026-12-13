@@ -60,3 +60,46 @@ export const DECLINE_REASONS = [
   'Project cancelled / postponed',
   'Other',
 ] as const;
+
+export const REMINDER_EVERY_DAYS = 3;
+export const BALANCE_DUE_DAYS = 7;
+
+/** What's still owed: never negative, rounded to the cent. */
+export const owing = (amount: number, paid: number) =>
+  Math.max(0, round2(Number(amount) - Number(paid)));
+
+/** Due date (YYYY-MM-DD) a number of days after a date. */
+export function addDays(isoDate: string, days: number) {
+  const d = new Date(isoDate.slice(0, 10) + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Reminder due: never sent and `start` is 3+ days ago, or last one 3+ days ago. */
+export function reminderDue(last: string | null, start: string, now = new Date()) {
+  // 2 h slack so a cron that runs a little early still counts
+  const cutoff = now.getTime() - (REMINDER_EVERY_DAYS * 24 - 2) * 36e5;
+  return new Date(last ?? start).getTime() <= cutoff;
+}
+
+/**
+ * Text Don can paste into a text message.
+ * [PLACEHOLDER] wording pending from Don.
+ */
+export function paymentRequestText(p: {
+  name: string;
+  kind: 'deposit' | 'balance';
+  number: string;
+  amount: number;
+  etransferEmail: string | null;
+}) {
+  const first = p.name.trim().split(/\s+/)[0];
+  const what =
+    p.kind === 'deposit'
+      ? `deposit for quote ${p.number}`
+      : `balance for invoice ${p.number}`;
+  const how = p.etransferEmail
+    ? `Please send it by Interac e-Transfer to ${p.etransferEmail} with "${p.number}" in the message, or by cheque.`
+    : 'You can pay by Interac e-Transfer or cheque.';
+  return `Hi ${first}, this is Don from Don's Fences. The ${what} is ${money(p.amount)}. ${how} Thanks!`;
+}

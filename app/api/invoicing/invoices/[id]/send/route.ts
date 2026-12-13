@@ -7,7 +7,14 @@ import { NextRequest, NextResponse } from 'next/server';
 import { InvoicePDF } from '@/components/invoicing/InvoicePDF';
 import { buildInvoiceEmailHtml } from '@/lib/invoicing/email';
 import { sendDocument } from '@/lib/invoicing/send-document';
-import { businessInfo, getSettings, GST_NUMBER_MISSING } from '@/lib/invoicing/server';
+import {
+  businessInfo,
+  etransferEmail,
+  getSettings,
+  GST_NUMBER_MISSING,
+  logEmail,
+  paidToward,
+} from '@/lib/invoicing/server';
 import type { Client, Invoice, InvoiceSnapshot, LineItem } from '@/types/database';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
@@ -51,6 +58,15 @@ export async function POST(
     line_items: lineItems,
     gst_exempt: invoice.gst_exempt,
     business: businessInfo(settings),
+    // Invoice from an accepted quote: show the deposit paid and ask for the balance
+    ...(invoice.quote_id && {
+      due_date: invoice.due_date,
+      paid: await paidToward(supabase, {
+        quote_id: invoice.quote_id,
+        invoice_id: invoice.id,
+      }),
+      etransfer_email: etransferEmail(settings),
+    }),
     client: {
       name: client.name,
       email: client.email,
@@ -80,6 +96,14 @@ export async function POST(
     .from('invoices')
     .update({ status: 'sent', sent_at: now, updated_at: now })
     .eq('id', invoiceId);
+  if (invoice.quote_id) {
+    await logEmail(supabase, {
+      job_id: invoice.job_id,
+      invoice_id: invoiceId,
+      kind: 'balance_request',
+      recipient_email: client.email,
+    });
+  }
 
   revalidatePath(`/invoicing/invoices/${invoiceId}`);
   revalidatePath('/invoicing/invoices');

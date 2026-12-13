@@ -1,7 +1,7 @@
 import { Document, Link, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 
 import type { InvoiceSnapshot } from '@/types/database';
-import { qtyLabel, rateLabel } from '@/lib/invoicing/shared';
+import { owing, qtyLabel, rateLabel } from '@/lib/invoicing/shared';
 
 export const brand = {
   dark: '#3d3126',
@@ -251,7 +251,20 @@ export function InvoicePDF({ snapshot }: { snapshot: InvoiceSnapshot }) {
       title='INVOICE'
       number={snapshot.invoice_number}
       partyLabel='Bill To'
-      totalLabel='Total Due'
+      totalLabel={snapshot.paid != null ? 'Total' : 'Total Due'}
+      metaRows={
+        snapshot.due_date
+          ? [{ label: 'Due Date', value: fmtDate(snapshot.due_date) }]
+          : []
+      }
+      totalsRows={
+        snapshot.paid != null
+          ? [
+              { label: 'Paid', value: `-${fmt(snapshot.paid)}` },
+              { label: 'Balance Due', value: fmt(owing(snapshot.total, snapshot.paid)) },
+            ]
+          : []
+      }
     />
   );
 }

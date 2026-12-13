@@ -38,6 +38,11 @@ export interface Invoice {
   sent_at: string | null;
   job_id: string;
   gst_exempt: boolean;
+  quote_id: string | null;
+  due_date: string | null;
+  reminders_paused: boolean;
+  last_reminder_at: string | null;
+  reminder_count: number;
 }
 
 export type JobStatus =
@@ -154,6 +159,11 @@ export interface Quote {
   decline_reason: string | null;
   decline_note: string | null;
   signed_pdf_path: string | null;
+  reminders_paused: boolean;
+  last_reminder_at: string | null;
+  reminder_count: number;
+  cancelled_at: string | null;
+  cancel_fee: number;
   change_request_note: string | null;
   change_requested_at: string | null;
   created_at: string;
@@ -202,6 +212,10 @@ export interface InvoiceSnapshot {
   // Optional: snapshots sent before these existed don't have them
   gst_exempt?: boolean;
   business?: BusinessInfo;
+  // Set on invoices made from an accepted quote: the balance request
+  due_date?: string | null;
+  paid?: number;
+  etransfer_email?: string | null;
   client: {
     name: string;
     email: string;
@@ -209,3 +223,10 @@ export interface InvoiceSnapshot {
     address: string | null;
   };
 }
+
+export type EmailKind =
+  | 'deposit_request'
+  | 'deposit_reminder'
+  | 'balance_request'
+  | 'balance_reminder'
+  | 'cancellation';
