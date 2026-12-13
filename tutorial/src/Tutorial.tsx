@@ -233,7 +233,12 @@ const Footage: React.FC<{ tl: Timeline; offset: number }> = ({ tl, offset }) => 
             durationInFrames={Math.max(1, f(s.pre))}
           >
             <Freeze frame={0}>
-              <OffthreadVideo src={VIDEO(tl)} style={style} muted trimBefore={f(s.src0)} />
+              <OffthreadVideo
+                src={VIDEO(tl)}
+                style={style}
+                muted
+                trimBefore={f(s.src0)}
+              />
             </Freeze>
           </Sequence>,
           <Sequence
