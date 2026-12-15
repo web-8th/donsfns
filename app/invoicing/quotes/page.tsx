@@ -1,26 +1,7 @@
-import { format } from 'date-fns';
-import { Plus } from 'lucide-react';
-import Link from 'next/link';
-
 import type { Client, Quote } from '@/types/database';
-import { DraftBadge, DraftRow } from '@/components/invoicing/DraftRow';
-import { LinkRow } from '@/components/invoicing/LinkRow';
-import { QuoteRowActions } from '@/components/invoicing/QuoteRowActions';
-import { QuoteStatusBadge } from '@/components/invoicing/QuoteStatusBadge';
-import { Text } from '@/components/Text';
-import { Button } from '@/components/ui/button';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { QuotesTable } from '@/components/invoicing/QuotesTable';
 import { docDraftTotal, listDrafts, type DocDraftValues } from '@/lib/invoicing/drafts';
-import { money } from '@/lib/invoicing/shared';
 import { createAdminClient } from '@/utils/supabase/server-admin';
-
 export default async function QuotesPage() {
   const db = createAdminClient();
   const [{ data }, drafts] = await Promise.all([
@@ -48,98 +29,29 @@ export default async function QuotesPage() {
     return `Split · ${accepted} of ${parties.length} accepted`;
   };
 
+  const newDraftRow = newDraft
+    ? {
+        updated_at: newDraft.updated_at,
+        client_name: draftClient?.name ?? null,
+        issue_date: newDraft.values.issue_date ?? null,
+        total: docDraftTotal(newDraft.values),
+      }
+    : null;
+
   return (
-    <div className='space-y-4'>
-      <div className='flex justify-end'>
-        <Button asChild>
-          <Link href='/invoicing/quotes/new'>
-            <Plus />
-            New Quote
-          </Link>
-        </Button>
-      </div>
-      {quotes.length === 0 && !newDraft ? (
-        <Text variant='muted' size='sm'>
-          No quotes yet.
-        </Text>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Quote</TableHead>
-              <TableHead>Client</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Issued</TableHead>
-              <TableHead className='text-right'>Total</TableHead>
-              <TableHead className='w-12' />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {newDraft && (
-              <DraftRow
-                draftKey='quote:new'
-                updatedAt={newDraft.updated_at}
-                href='/invoicing/quotes/new'
-              >
-                <TableCell>
-                  <DraftBadge />
-                </TableCell>
-                <TableCell>{draftClient?.name ?? '—'}</TableCell>
-                <TableCell />
-                <TableCell>
-                  {newDraft.values.issue_date
-                    ? format(
-                        new Date(newDraft.values.issue_date + 'T00:00:00'),
-                        'MMM d, yyyy'
-                      )
-                    : '—'}
-                </TableCell>
-                <TableCell className='text-right'>
-                  {money(docDraftTotal(newDraft.values))}
-                </TableCell>
-              </DraftRow>
-            )}
-            {quotes.map((q) => (
-              <LinkRow key={q.id} href={`/invoicing/quotes/${q.id}`}>
-                <TableCell className='font-mono'>
-                  <Link href={`/invoicing/quotes/${q.id}`} className='hover:underline'>
-                    {q.quote_number}
-                  </Link>
-                </TableCell>
-                <TableCell>{q.clients.name}</TableCell>
-                <TableCell>
-                  <div className='flex flex-wrap items-center gap-1.5'>
-                    <QuoteStatusBadge status={q.status} />
-                    {edited.has(q.id) && (
-                      <Link href={`/invoicing/quotes/${q.id}/edit`}>
-                        <DraftBadge changes />
-                      </Link>
-                    )}
-                  </div>
-                  {splitStatus(q) && (
-                    <Text as='p' size='xs' variant='muted' className='mt-1'>
-                      {splitStatus(q)}
-                    </Text>
-                  )}
-                </TableCell>
-                <TableCell>
-                  {format(new Date(q.issue_date + 'T00:00:00'), 'MMM d, yyyy')}
-                </TableCell>
-                <TableCell className='text-right'>{money(q.total)}</TableCell>
-                <TableCell className='text-right'>
-                  <QuoteRowActions
-                    id={q.id}
-                    number={q.quote_number}
-                    status={q.status}
-                    recipientEmail={q.clients.email}
-                    signedPdfPath={q.signed_pdf_path}
-                  />
-                </TableCell>
-              </LinkRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-    </div>
+    <QuotesTable
+      quotes={quotes.map((q) => ({
+        id: q.id,
+        quote_number: q.quote_number,
+        status: q.status,
+        issue_date: q.issue_date,
+        total: q.total,
+        signed_pdf_path: q.signed_pdf_path,
+        client: { id: q.clients.id, name: q.clients.name, email: q.clients.email },
+        splitStatus: splitStatus(q),
+        edited: edited.has(q.id),
+      }))}
+      newDraft={newDraftRow}
+    />
   );
 }

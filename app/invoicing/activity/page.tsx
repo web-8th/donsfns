@@ -15,6 +15,7 @@ import {
 
 import type { Activity } from '@/types/database';
 import { ActivityLink } from '@/components/invoicing/ActivityLink';
+import { ActivityList } from '@/components/invoicing/ActivityList';
 import { MarkActivityReadButton } from '@/components/invoicing/MarkActivityReadButton';
 import { Text } from '@/components/Text';
 import { Badge } from '@/components/ui/badge';
@@ -23,7 +24,7 @@ import { money } from '@/lib/invoicing/shared';
 import { cn } from '@/lib/utils';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
-type Doc = { total: number; clients: { name: string } | null };
+type Doc = { total: number; clients: { id: string; name: string } | null };
 type Row = Activity & {
   quotes: (Doc & { quote_number: string; signature_name: string | null }) | null;
   invoices: (Doc & { invoice_number: string }) | null;
@@ -85,8 +86,8 @@ export default async function ActivityPage() {
   const { data } = await createAdminClient()
     .from('activity')
     .select(
-      `*, quotes(quote_number, total, signature_name, clients(name)),
-       invoices(invoice_number, total, clients(name))`
+      `*, quotes(quote_number, total, signature_name, clients(id, name)),
+       invoices(invoice_number, total, clients(id, name))`
     )
     .order('created_at', { ascending: false })
     .limit(100);
@@ -107,15 +108,21 @@ export default async function ActivityPage() {
             Nothing yet. Views, acceptances, declines and change requests show up here.
           </Text>
         ) : (
-          <ul className='divide-y overflow-hidden rounded-lg border bg-background'>
-            {items.map((a) => {
+          <ActivityList
+            types={Object.entries(KINDS).map(([value, k]) => ({ value, label: k.title }))}
+            items={items.map((a) => {
               const kind = KINDS[a.type];
               const Icon = kind?.icon ?? MessageSquare;
               const doc = a.quotes ?? a.invoices;
               const number = a.quotes?.quote_number ?? a.invoices?.invoice_number;
               const more = detail(a);
-              return (
-                <li key={a.id}>
+              return {
+                id: a.id,
+                number: number ?? null,
+                client: doc?.clients ?? null,
+                created_at: a.created_at,
+                type: a.type,
+                node: (
                   <ActivityLink
                     id={a.id}
                     href={
@@ -194,10 +201,10 @@ export default async function ActivityPage() {
                       />
                     </div>
                   </ActivityLink>
-                </li>
-              );
+                ),
+              };
             })}
-          </ul>
+          />
         )}
       </CardContent>
     </Card>
