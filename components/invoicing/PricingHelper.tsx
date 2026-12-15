@@ -12,7 +12,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { costPrice, fmtLength, fmtMetres, money, round2 } from '@/lib/invoicing/shared';
 import { cn } from '@/lib/utils';
 
-import { FenceTypeCombobox, OTHER } from './FenceTypeCombobox';
+import { FenceTypeCombobox, OTHER, PER_FOOT } from './FenceTypeCombobox';
 import { SupplierCombobox } from './SupplierCombobox';
 
 function Num({
@@ -70,7 +70,7 @@ export function PricingHelper({
   onAddLine,
   suppliers,
 }: Props) {
-  // Chain link is priced per foot, other fence types per metre
+  // Chain link and rail fencing are priced per foot, other fence types per metre
   const [unit, setUnit] = useState<'ft' | 'm'>('ft');
   const [ft, setFt] = useState(0);
   const [inch, setInch] = useState(0);
@@ -203,8 +203,8 @@ export function PricingHelper({
               onChange={(type, typed) => {
                 setFenceType(type);
                 if (type === OTHER) setOtherDesc(typed || otherDesc);
-                // Chain link is priced per foot, the other types per metre
-                else setUnit(type === 'Chain link' ? 'ft' : 'm');
+                // Chain link and rail fencing are priced per foot, the rest per metre
+                else setUnit(PER_FOOT.includes(type) ? 'ft' : 'm');
               }}
             />
           </div>

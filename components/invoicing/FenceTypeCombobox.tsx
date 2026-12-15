@@ -28,6 +28,9 @@ export const FENCE_TYPES = [
   'Rail fencing',
 ];
 
+/** Priced by the foot; every other listed type is priced by the metre */
+export const PER_FOOT = ['Chain link', 'Rail fencing'];
+
 /** Picked instead of a listed type: Don describes it in a text box */
 export const OTHER = 'Other';
 
