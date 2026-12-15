@@ -5,6 +5,8 @@ export interface LineItem {
   amount: number;
   // Per-foot line: length in whole inches; quantity = length_in / 12, rate is per ft
   length_in?: number | null;
+  // Per-metre line: length in whole centimetres; quantity = length_cm / 100, rate is per m
+  length_cm?: number | null;
   // Lump-sum line: show description + amount only (e.g. "Materials")
   hide_rate?: boolean;
 }

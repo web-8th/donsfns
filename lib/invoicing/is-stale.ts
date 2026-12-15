@@ -10,6 +10,8 @@ const serializeItems = (items: LineItem[]) =>
       rate: cents(li.rate),
       amount: cents(li.amount),
       length_in: li.length_in ?? null,
+      // Only when set, so lines sent before metres existed don't read as changed
+      ...(li.length_cm ? { length_cm: li.length_cm } : {}),
       hide_rate: !!li.hide_rate,
     }))
   );

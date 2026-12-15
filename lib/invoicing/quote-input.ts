@@ -7,6 +7,7 @@ export const lineItemSchema = z.object({
   rate: z.number(), // negative allowed for discounts and credits
   amount: z.number(),
   length_in: z.number().int().positive().nullish(),
+  length_cm: z.number().int().positive().nullish(),
   hide_rate: z.boolean().optional(),
 });
 

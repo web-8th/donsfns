@@ -33,6 +33,7 @@ export const lineItemSchema = z.object({
   rate: z.number(),
   amount: z.number(),
   length_in: z.number().int().positive().nullable(),
+  length_cm: z.number().int().positive().nullable(),
   hide_rate: z.boolean(),
 });
 
@@ -51,12 +52,15 @@ export const blankLine: LineItemValues = {
   rate: 0,
   amount: 0,
   length_in: null,
+  length_cm: null,
   hide_rate: false,
 };
 
-type Mode = 'qty' | 'feet' | 'lump';
-const modeOf = (li: Pick<LineItemValues, 'length_in' | 'hide_rate'>): Mode =>
-  li.length_in ? 'feet' : li.hide_rate ? 'lump' : 'qty';
+type Mode = 'qty' | 'feet' | 'metres' | 'lump';
+const modeOf = (
+  li: Pick<LineItemValues, 'length_in' | 'length_cm' | 'hide_rate'>
+): Mode =>
+  li.length_in ? 'feet' : li.length_cm ? 'metres' : li.hide_rate ? 'lump' : 'qty';
 
 /** Uncontrolled number input: lets Don clear and retype without a forced 0. */
 function NumberCell({
@@ -98,7 +102,8 @@ function NumberCell({
 
 /**
  * Line item table + totals, shared by the invoice and quote forms.
- * Lines are by quantity, per foot (feet + inches, stored as whole inches), or lump sum.
+ * Lines are by quantity, per foot (feet + inches, stored as whole inches), per metre
+ * (stored as whole centimetres), or lump sum.
  */
 export function LineItemsEditor({ form }: { form: UseFormReturn<LineItemsFormValues> }) {
   const { fields, append, remove } = useFieldArray({
@@ -120,9 +125,11 @@ export function LineItemsEditor({ form }: { form: UseFormReturn<LineItemsFormVal
       const qty =
         mode === 'feet'
           ? item.length_in! / 12
-          : mode === 'lump'
-            ? 1
-            : Number(item.quantity);
+          : mode === 'metres'
+            ? item.length_cm! / 100
+            : mode === 'lump'
+              ? 1
+              : Number(item.quantity);
       const amount = round2((qty || 0) * (Number(item.rate) || 0));
       if (qty !== item.quantity) form.setValue(`line_items.${i}.quantity`, qty);
       if (amount !== item.amount) {
@@ -133,6 +140,7 @@ export function LineItemsEditor({ form }: { form: UseFormReturn<LineItemsFormVal
 
   function setMode(i: number, mode: Mode) {
     form.setValue(`line_items.${i}.length_in`, mode === 'feet' ? 12 : null);
+    form.setValue(`line_items.${i}.length_cm`, mode === 'metres' ? 100 : null);
     form.setValue(`line_items.${i}.hide_rate`, mode === 'lump');
     if (mode === 'qty') form.setValue(`line_items.${i}.quantity`, 1);
   }
@@ -215,6 +223,7 @@ export function LineItemsEditor({ form }: { form: UseFormReturn<LineItemsFormVal
                       <SelectContent>
                         <SelectItem value='qty'>Quantity</SelectItem>
                         <SelectItem value='feet'>Per foot</SelectItem>
+                        <SelectItem value='metres'>Per metre</SelectItem>
                         <SelectItem value='lump'>Lump sum</SelectItem>
                       </SelectContent>
                     </Select>
@@ -269,6 +278,25 @@ export function LineItemsEditor({ form }: { form: UseFormReturn<LineItemsFormVal
                         </Text>
                       </>
                     )}
+                    {mode === 'metres' && (
+                      <>
+                        <NumberCell
+                          label='Metres'
+                          value={(item.length_cm ?? 0) / 100}
+                          step='0.01'
+                          min='0'
+                          onValue={(n) =>
+                            form.setValue(
+                              `line_items.${i}.length_cm`,
+                              Math.max(1, Math.round(n * 100))
+                            )
+                          }
+                        />
+                        <Text as='span' size='xs' variant='muted'>
+                          m
+                        </Text>
+                      </>
+                    )}
                     {mode === 'lump' && (
                       <Text as='span' size='xs' variant='muted' className='px-1'>
                         Amount only
@@ -285,9 +313,9 @@ export function LineItemsEditor({ form }: { form: UseFormReturn<LineItemsFormVal
                       step='0.01'
                       onValue={(n) => form.setValue(`line_items.${i}.rate`, n)}
                     />
-                    {mode === 'feet' && (
+                    {(mode === 'feet' || mode === 'metres') && (
                       <Text as='span' size='xs' variant='muted'>
-                        /ft
+                        {mode === 'feet' ? '/ft' : '/m'}
                       </Text>
                     )}
                   </div>

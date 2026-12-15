@@ -104,6 +104,7 @@ export function InvoiceForm({
       ? invoice.line_items.map((li) => ({
           ...li,
           length_in: li.length_in ?? null,
+          length_cm: li.length_cm ?? null,
           hide_rate: !!li.hide_rate,
         }))
       : [blankLine],
@@ -143,6 +144,7 @@ export function InvoiceForm({
         rate: Number(li.rate),
         amount: li.amount,
         ...(li.length_in ? { length_in: li.length_in } : {}),
+        ...(li.length_cm ? { length_cm: li.length_cm } : {}),
         ...(li.hide_rate ? { hide_rate: true } : {}),
       }));
       const payload = {
@@ -314,6 +316,7 @@ export function InvoiceForm({
                   ...blankLine,
                   ...li,
                   length_in: li.length_in ?? null,
+                  length_cm: li.length_cm ?? null,
                   hide_rate: !!li.hide_rate,
                 },
               ]);

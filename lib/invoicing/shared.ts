@@ -42,11 +42,26 @@ export function fmtLength(inches: number) {
   return inch ? `${ft} ft ${inch} in` : `${ft} ft`;
 }
 
+// 1250 -> "12.5 m"
+export const fmtMetres = (cm: number) => `${+(cm / 100).toFixed(2)} m`;
+
 export const qtyLabel = (li: LineItem) =>
-  li.hide_rate ? '' : li.length_in ? fmtLength(li.length_in) : String(li.quantity);
+  li.hide_rate
+    ? ''
+    : li.length_in
+      ? fmtLength(li.length_in)
+      : li.length_cm
+        ? fmtMetres(li.length_cm)
+        : String(li.quantity);
 
 export const rateLabel = (li: LineItem) =>
-  li.hide_rate ? '' : li.length_in ? `${money(li.rate)}/ft` : money(li.rate);
+  li.hide_rate
+    ? ''
+    : li.length_in
+      ? `${money(li.rate)}/ft`
+      : li.length_cm
+        ? `${money(li.rate)}/m`
+        : money(li.rate);
 
 // GST/HST number: 9-digit Business Number + RT + 4-digit account, e.g. 123456789 RT0001
 export function normalizeGstNumber(v: string): string | null {
