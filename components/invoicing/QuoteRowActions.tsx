@@ -29,6 +29,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { useDuplicate } from '@/components/invoicing/DuplicateButton';
+import { DeleteQuoteDialog } from '@/components/invoicing/QuoteAdminActions';
 import { GstNumberDialog } from '@/components/invoicing/GstNumberDialog';
 import { useToast } from '@/hooks/use-toast';
 import { GST_NUMBER_MISSING } from '@/lib/invoicing/shared';
@@ -44,7 +45,7 @@ interface Props {
 
 /**
  * Row menu for the quotes list, same as the invoices list: send, view, signed copy, edit,
- * duplicate, delete.
+ * duplicate, delete (any status; the linked invoice goes too, after a warning).
  */
 export function QuoteRowActions({
   id,
@@ -62,7 +63,7 @@ export function QuoteRowActions({
   const [gstOpen, setGstOpen] = useState(false);
   const copy = useDuplicate('quote', id);
 
-  // Mirrors the API: accepted/cancelled quotes can't be edited or sent, only drafts deleted
+  // Mirrors the API: accepted/cancelled quotes can't be edited or sent
   const locked = status === 'accepted' || status === 'cancelled';
   const isResend = status !== 'draft';
 
@@ -188,24 +189,20 @@ export function QuoteRowActions({
               <CopyPlus className='h-3.5 w-3.5' />
               Duplicate
             </Button>
-            {status === 'draft' && (
-              <>
-                <Separator className='my-1' />
-                <Button
-                  variant='ghost'
-                  size='sm'
-                  className='justify-start font-normal text-destructive hover:text-white'
-                  disabled={isPending}
-                  onClick={() => {
-                    setMenuOpen(false);
-                    setDeleteOpen(true);
-                  }}
-                >
-                  <Trash2 className='h-3.5 w-3.5' />
-                  Delete
-                </Button>
-              </>
-            )}
+            <Separator className='my-1' />
+            <Button
+              variant='ghost'
+              size='sm'
+              className='justify-start font-normal text-destructive hover:text-white'
+              disabled={isPending}
+              onClick={() => {
+                setMenuOpen(false);
+                setDeleteOpen(true);
+              }}
+            >
+              <Trash2 className='h-3.5 w-3.5' />
+              Delete
+            </Button>
           </div>
         </PopoverContent>
       </Popover>
@@ -237,27 +234,13 @@ export function QuoteRowActions({
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete draft {number}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete quote <strong>{number}</strong>.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() =>
-                run(`/api/invoicing/quotes/${id}`, 'DELETE', `Quote ${number} deleted.`)
-              }
-              variant='destructive'
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DeleteQuoteDialog
+        quoteId={id}
+        number={number}
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        onDeleted={() => router.refresh()}
+      />
 
       <GstNumberDialog open={gstOpen} onOpenChange={setGstOpen} />
     </div>

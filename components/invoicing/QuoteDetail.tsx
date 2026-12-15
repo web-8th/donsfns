@@ -18,7 +18,7 @@ import { LineItemsSummary } from '@/components/invoicing/LineItemsSummary';
 import {
   CancelQuoteButton,
   CopyQuoteLinkButton,
-  DeleteDraftQuoteButton,
+  DeleteQuoteButton,
   MarkCompleteButton,
   SignedPdfLink,
 } from '@/components/invoicing/QuoteAdminActions';
@@ -193,9 +193,7 @@ export async function QuoteDetail({ id }: { id: string }) {
                 </PanelLink>
               </Button>
             )}
-            {quote.status === 'draft' && (
-              <DeleteDraftQuoteButton quoteId={id} number={quote.quote_number} />
-            )}
+            <DeleteQuoteButton quoteId={id} number={quote.quote_number} />
             <DuplicateButton kind='quote' id={id} />
             {quote.status !== 'draft' && <CopyQuoteLinkButton token={quote.token} />}
             {!locked && (

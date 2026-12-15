@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { Ban, CircleCheck, Copy, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/hooks/use-toast';
+import type { QuoteDeleteImpact } from '@/lib/invoicing/delete-quote';
 import { money } from '@/lib/invoicing/shared';
 
 export function CopyQuoteLinkButton({ token }: { token: string }) {
@@ -40,7 +41,146 @@ export function CopyQuoteLinkButton({ token }: { token: string }) {
   );
 }
 
-export function DeleteDraftQuoteButton({
+/**
+ * Confirm dialog for deleting a quote. Loads what else goes with it first: the invoice
+ * made from the quote is deleted too (chain effect), so it says so plainly.
+ */
+export function DeleteQuoteDialog({
+  quoteId,
+  number,
+  open,
+  onOpenChange,
+  onDeleted,
+}: {
+  quoteId: string;
+  number: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onDeleted: () => void;
+}) {
+  const { toast } = useToast();
+  const [isPending, startTransition] = useTransition();
+  const [impact, setImpact] = useState<QuoteDeleteImpact | null>(null);
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    fetch(`/api/invoicing/quotes/${quoteId}/delete-impact`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d: QuoteDeleteImpact) => live && setImpact(d))
+      .catch(() => live && setLoadError(true));
+    return () => {
+      live = false;
+      // Fresh check next time the dialog opens
+      setImpact(null);
+      setLoadError(false);
+    };
+  }, [open, quoteId]);
+
+  const inv = impact?.invoice;
+
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {inv
+              ? `Delete ${number} and invoice ${inv.invoice_number}?`
+              : `Delete ${number}?`}
+          </AlertDialogTitle>
+          <AlertDialogDescription asChild>
+            <div className='space-y-3 text-left text-sm text-muted-foreground'>
+              {!impact && !loadError && (
+                <div className='flex items-center gap-2'>
+                  <Spinner className='h-4 w-4' />
+                  Checking what is linked to this quote…
+                </div>
+              )}
+              {loadError && (
+                <Text as='p' size='sm' className='text-destructive'>
+                  Could not check what is linked to this quote. Close and try again.
+                </Text>
+              )}
+              {impact?.split && (
+                <Text as='p' size='sm'>
+                  This quote is part of a split. Remove the party from the split instead.
+                </Text>
+              )}
+              {impact && !impact.split && (
+                <>
+                  {inv && (
+                    <div
+                      className='rounded-md border border-destructive/40 bg-destructive/10
+                        px-3 py-2 text-destructive'
+                    >
+                      <strong>Chain effect:</strong> invoice{' '}
+                      <strong>{inv.invoice_number}</strong> ({inv.status}) was made from
+                      this quote, so it will be deleted too, with its email history and
+                      PDFs.
+                    </div>
+                  )}
+                  <Text as='p' size='sm'>
+                    {number} ({impact.status.replace('_', ' ')}) is deleted with its
+                    sketch, cost sheet, email history, signed copy and activity.
+                    {impact.status !== 'draft' &&
+                      ' The link the customer has stops working.'}
+                  </Text>
+                  {impact.payments > 0 && (
+                    <Text as='p' size='sm'>
+                      {impact.payments} recorded payment
+                      {impact.payments === 1 ? ' is' : 's are'} kept.
+                    </Text>
+                  )}
+                  <Text as='p' size='sm' className='font-medium text-foreground'>
+                    This can&apos;t be undone.
+                  </Text>
+                </>
+              )}
+            </div>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            variant='destructive'
+            disabled={!impact || impact.split || isPending}
+            onClick={(e) => {
+              e.preventDefault();
+              startTransition(async () => {
+                const res = await fetch(`/api/invoicing/quotes/${quoteId}`, {
+                  method: 'DELETE',
+                });
+                const result = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                  toast.error(
+                    res.status === 409 && result.error
+                      ? result.error
+                      : 'Something went wrong. Please try again or refresh.'
+                  );
+                  return;
+                }
+                onOpenChange(false);
+                toast.success(
+                  inv
+                    ? `Quote ${number} and invoice ${inv.invoice_number} deleted.`
+                    : `Quote ${number} deleted.`
+                );
+                onDeleted();
+              });
+            }}
+          >
+            {isPending && <Spinner />}
+            {inv ? 'Delete both' : 'Delete'}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+/** Delete button on the quote page; closes the panel or goes back to the list after. */
+export function DeleteQuoteButton({
   quoteId,
   number,
 }: {
@@ -49,50 +189,25 @@ export function DeleteDraftQuoteButton({
 }) {
   const router = useRouter();
   const { mode, go } = usePanelNav();
-  const { toast } = useToast();
-  const [isPending, startTransition] = useTransition();
-
+  const [open, setOpen] = useState(false);
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant='destructive' disabled={isPending}>
-          <Trash2 />
-          Delete
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete draft {number}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            The draft, its sketch and its cost sheet are deleted. This can&apos;t be
-            undone.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant='destructive'
-            onClick={() =>
-              startTransition(async () => {
-                const res = await fetch(`/api/invoicing/quotes/${quoteId}`, {
-                  method: 'DELETE',
-                });
-                if (!res.ok) {
-                  toast.error('Something went wrong. Please try again or refresh.');
-                  return;
-                }
-                toast.success(`Draft ${number} deleted.`);
-                // In the side panel: close it (the list reloads as it closes)
-                if (mode === 'panel') router.back();
-                else go('/invoicing/quotes');
-              })
-            }
-          >
-            Delete
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <>
+      <Button variant='destructive' onClick={() => setOpen(true)}>
+        <Trash2 />
+        Delete
+      </Button>
+      <DeleteQuoteDialog
+        quoteId={quoteId}
+        number={number}
+        open={open}
+        onOpenChange={setOpen}
+        onDeleted={() => {
+          // In the side panel: close it (the list reloads as it closes)
+          if (mode === 'panel') router.back();
+          else go('/invoicing/quotes');
+        }}
+      />
+    </>
   );
 }
 

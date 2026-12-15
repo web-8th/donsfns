@@ -1,10 +1,11 @@
 import { revalidatePath } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 
-import { deleteJobIfEmpty, syncJobClient } from '@/lib/invoicing/jobs';
+import { syncJobClient } from '@/lib/invoicing/jobs';
 import { quoteInputSchema } from '@/lib/invoicing/quote-input';
 import { computeTotals } from '@/lib/invoicing/shared';
 import { isInvoiced, jobQuotes, syncSplit } from '@/lib/invoicing/split';
+import { deleteQuote, quoteDeleteImpact } from '@/lib/invoicing/delete-quote';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 // Accepted quotes are the signed agreement; cancelled ones are closed.
@@ -82,8 +83,9 @@ export async function DELETE(
 ) {
   const { id } = await params;
   const db = createAdminClient();
-  const { data: cur } = await db.from('quotes').select('job_id').eq('id', id).single();
-  if (cur && (await jobQuotes(db, cur.job_id)).length > 1) {
+  const impact = await quoteDeleteImpact(db, id);
+  if (!impact) return NextResponse.json({ error: 'Quote not found' }, { status: 404 });
+  if (impact.split) {
     return NextResponse.json(
       {
         error: 'This quote is part of a split. Remove the party from the split instead.',
@@ -91,20 +93,11 @@ export async function DELETE(
       { status: 409 }
     );
   }
-  const { data, error } = await db
-    .from('quotes')
-    .delete()
-    .eq('id', id)
-    .eq('status', 'draft')
-    .select('job_id');
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  if (!data?.length) {
-    return NextResponse.json(
-      { error: 'Only draft quotes can be deleted' },
-      { status: 409 }
-    );
-  }
-  await deleteJobIfEmpty(db, data[0].job_id);
+  // Any status: the linked invoice goes with it (the dialog warns first)
+  const { error } = await deleteQuote(db, id);
+  if (error) return NextResponse.json({ error }, { status: 500 });
   revalidatePath('/invoicing/quotes');
+  revalidatePath('/invoicing/invoices');
+  revalidatePath('/invoicing/activity');
   return NextResponse.json({});
 }
