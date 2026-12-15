@@ -1,14 +1,19 @@
-import type { Client, Quote } from '@/types/database';
+import type { Client, Quote, QuoteEmailLog, Sketch } from '@/types/database';
+import { computeIsStale } from '@/lib/invoicing/is-stale';
 import { QuotesTable } from '@/components/invoicing/QuotesTable';
 import { docDraftTotal, listDrafts, type DocDraftValues } from '@/lib/invoicing/drafts';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 export default async function QuotesPage() {
   const db = createAdminClient();
-  const [{ data }, drafts] = await Promise.all([
+  const [{ data }, { data: logs }, drafts] = await Promise.all([
     db
       .from('quotes')
-      .select('*, clients(*), jobs(quotes(status))')
+      .select('*, clients(*), jobs(sketches, quotes(status))')
       .order('created_at', { ascending: false }),
+    db
+      .from('quote_email_log')
+      .select('quote_id, sent_at, recipient_email, snapshot')
+      .order('sent_at', { ascending: false }),
     listDrafts<DocDraftValues>('quote'),
   ]);
   const { newDraft } = drafts;
@@ -19,8 +24,21 @@ export default async function QuotesPage() {
     : { data: null };
   const quotes = (data ?? []) as unknown as (Quote & {
     clients: Client;
-    jobs: { quotes: { status: Quote['status'] }[] };
+    jobs: { sketches: Sketch[]; quotes: { status: Quote['status'] }[] };
   })[];
+  // Latest send per quote (logs are newest first)
+  const latestLog = new Map<string, QuoteEmailLog>();
+  for (const l of (logs ?? []) as unknown as QuoteEmailLog[]) {
+    if (!latestLog.has(l.quote_id)) latestLog.set(l.quote_id, l);
+  }
+  // Same rule as the quote page: edited since its last send (accepted/cancelled are locked)
+  const isStale = (q: (typeof quotes)[number]) =>
+    q.status !== 'accepted' &&
+    q.status !== 'cancelled' &&
+    computeIsStale(
+      { ...q, sketches: q.jobs.sketches },
+      latestLog.get(q.id)?.snapshot ?? null
+    );
   // Shared fence: "1 of 2 accepted" across the job's parties
   const splitStatus = (q: (typeof quotes)[number]) => {
     const parties = q.jobs.quotes.filter((p) => p.status !== 'cancelled');
@@ -50,6 +68,13 @@ export default async function QuotesPage() {
         client: { id: q.clients.id, name: q.clients.name, email: q.clients.email },
         splitStatus: splitStatus(q),
         edited: edited.has(q.id),
+        isStale: isStale(q),
+        latestLog: latestLog.has(q.id)
+          ? {
+              sent_at: latestLog.get(q.id)!.sent_at,
+              recipient_email: latestLog.get(q.id)!.recipient_email,
+            }
+          : null,
       }))}
       newDraft={newDraftRow}
     />

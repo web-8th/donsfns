@@ -38,6 +38,19 @@ export function DraftBadge({
   );
 }
 
+/** Edited after the last send: the client has an outdated copy. */
+export function NeedsResendBadge() {
+  return (
+    <Badge
+      variant='outline'
+      className='border-amber-300 bg-amber-50 font-mono text-amber-700
+        dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-400'
+    >
+      needs resend
+    </Badge>
+  );
+}
+
 interface Props {
   draftKey: string;
   updatedAt: string;

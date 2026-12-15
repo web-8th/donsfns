@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { format } from 'date-fns';
 import {
   CopyPlus,
   Eye,
@@ -33,6 +34,7 @@ import { DeleteQuoteDialog } from '@/components/invoicing/QuoteAdminActions';
 import { GstNumberDialog } from '@/components/invoicing/GstNumberDialog';
 import { useToast } from '@/hooks/use-toast';
 import { GST_NUMBER_MISSING } from '@/lib/invoicing/shared';
+import { cn } from '@/lib/utils';
 
 interface Props {
   id: string;
@@ -41,6 +43,9 @@ interface Props {
   recipientEmail: string;
   /** Storage path of the copy the customer signed, once accepted */
   signedPdfPath?: string | null;
+  /** Edited since the last send: highlights Resend, like the invoices list */
+  isStale?: boolean;
+  latestLog?: { sent_at: string; recipient_email: string } | null;
 }
 
 /**
@@ -53,6 +58,8 @@ export function QuoteRowActions({
   status,
   recipientEmail,
   signedPdfPath,
+  isStale = false,
+  latestLog = null,
 }: Props) {
   const router = useRouter();
   const { toast } = useToast();
@@ -113,13 +120,18 @@ export function QuoteRowActions({
           <Button
             variant='outline'
             size='icon'
-            className='h-8 w-8'
+            className='relative h-8 w-8'
             aria-label={`Actions for quote ${number}`}
           >
             {isPending || copy.isPending ? (
               <Spinner className='h-4 w-4' />
             ) : (
               <MoreHorizontal className='h-4 w-4' />
+            )}
+            {isStale && !isPending && !copy.isPending && (
+              <span
+                className='absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-amber-500'
+              />
             )}
           </Button>
         </PopoverTrigger>
@@ -129,7 +141,12 @@ export function QuoteRowActions({
               <Button
                 variant='ghost'
                 size='sm'
-                className='justify-start font-normal'
+                className={cn(
+                  'justify-start font-normal',
+                  isStale &&
+                    `text-amber-600 hover:text-amber-700 dark:text-amber-500
+                    dark:hover:text-amber-400`
+                )}
                 disabled={isPending}
                 onClick={() => {
                   setMenuOpen(false);
@@ -211,10 +228,30 @@ export function QuoteRowActions({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {isResend ? `Resend ${number}?` : `Send ${number}?`}
+              {isStale
+                ? 'Quote edited since last send'
+                : isResend
+                  ? `Resend ${number}?`
+                  : `Send ${number}?`}
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              A PDF of {number} will be generated and emailed to {recipientEmail}.
+            <AlertDialogDescription asChild>
+              <div className='space-y-3 text-left text-sm text-muted-foreground'>
+                {isStale && latestLog && (
+                  <div
+                    className='rounded-md border border-amber-200 bg-amber-50 px-3 py-2
+                      text-amber-900 dark:border-amber-800/50 dark:bg-amber-950/30
+                      dark:text-amber-200'
+                  >
+                    This quote was sent to <strong>{latestLog.recipient_email}</strong> on{' '}
+                    <strong>{format(new Date(latestLog.sent_at), 'MMM d, yyyy')}</strong>{' '}
+                    but has since been edited. The client may have an outdated version.
+                  </div>
+                )}
+                <p>
+                  {isResend ? 'A new PDF' : 'A PDF'} of {number} will be generated and
+                  emailed to {recipientEmail}.
+                </p>
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

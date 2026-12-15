@@ -5,7 +5,7 @@ import { Plus } from 'lucide-react';
 import Link from 'next/link';
 
 import type { Quote } from '@/types/database';
-import { DraftBadge, DraftRow } from '@/components/invoicing/DraftRow';
+import { DraftBadge, DraftRow, NeedsResendBadge } from '@/components/invoicing/DraftRow';
 import { LinkRow } from '@/components/invoicing/LinkRow';
 import { useListSearch } from '@/components/invoicing/ListSearch';
 import { QuoteRowActions } from '@/components/invoicing/QuoteRowActions';
@@ -34,6 +34,9 @@ export interface QuoteListRow {
   splitStatus: string | null;
   /** Has unsaved edits */
   edited: boolean;
+  /** Edited since the last send: the client has an outdated copy */
+  isStale: boolean;
+  latestLog: { sent_at: string; recipient_email: string } | null;
 }
 
 interface NewQuoteDraft {
@@ -143,6 +146,7 @@ export function QuotesTable({
                         <DraftBadge changes />
                       </Link>
                     )}
+                    {q.isStale && <NeedsResendBadge />}
                   </div>
                   {q.splitStatus && (
                     <Text as='p' size='xs' variant='muted' className='mt-1'>
@@ -159,6 +163,8 @@ export function QuotesTable({
                     status={q.status}
                     recipientEmail={q.client.email}
                     signedPdfPath={q.signed_pdf_path}
+                    isStale={q.isStale}
+                    latestLog={q.latestLog}
                   />
                 </TableCell>
               </LinkRow>

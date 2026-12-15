@@ -29,7 +29,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { Text } from '@/components/Text';
-import { DraftBadge, DraftRow } from './DraftRow';
+import { DraftBadge, DraftRow, NeedsResendBadge } from './DraftRow';
 import {
   Table,
   TableBody,
@@ -218,16 +218,7 @@ export function InvoicesTable({ invoices, newDraft = null, editedIds = [] }: Pro
                         </Link>
                       )}
                       {/* Edited after the last send: the client has an outdated copy */}
-                      {inv.isStale && (
-                        <Badge
-                          variant='outline'
-                          className='border-amber-300 bg-amber-50 font-mono text-amber-700
-                            dark:border-amber-800/60 dark:bg-amber-950/30
-                            dark:text-amber-400'
-                        >
-                          needs resend
-                        </Badge>
-                      )}
+                      {inv.isStale && <NeedsResendBadge />}
                     </div>
                   </TableCell>
                   <TableCell className='text-right font-medium'>
