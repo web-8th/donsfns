@@ -1,7 +1,15 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { CopyPlus, Eye, MoreHorizontal, Pencil, Send, Trash2 } from 'lucide-react';
+import {
+  CopyPlus,
+  Eye,
+  FileSignature,
+  MoreHorizontal,
+  Pencil,
+  Send,
+  Trash2,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -30,10 +38,21 @@ interface Props {
   number: string;
   status: Quote['status'];
   recipientEmail: string;
+  /** Storage path of the copy the customer signed, once accepted */
+  signedPdfPath?: string | null;
 }
 
-/** Row menu for the quotes list, same as the invoices list: send, view, edit, duplicate, delete. */
-export function QuoteRowActions({ id, number, status, recipientEmail }: Props) {
+/**
+ * Row menu for the quotes list, same as the invoices list: send, view, signed copy, edit,
+ * duplicate, delete.
+ */
+export function QuoteRowActions({
+  id,
+  number,
+  status,
+  recipientEmail,
+  signedPdfPath,
+}: Props) {
   const router = useRouter();
   const { toast } = useToast();
   const [isPending, startTransition] = useTransition();
@@ -46,6 +65,23 @@ export function QuoteRowActions({ id, number, status, recipientEmail }: Props) {
   // Mirrors the API: accepted/cancelled quotes can't be edited or sent, only drafts deleted
   const locked = status === 'accepted' || status === 'cancelled';
   const isResend = status !== 'draft';
+
+  function openSigned(path: string) {
+    setMenuOpen(false);
+    // Open the tab inside the click, before the fetch, so mobile browsers don't block it
+    const tab = window.open('', '_blank');
+    startTransition(async () => {
+      const res = await fetch(
+        `/api/invoicing/quotes/${id}/pdf-url?pdf_path=${encodeURIComponent(path)}`
+      );
+      const { url } = await res.json().catch(() => ({}));
+      if (url && tab) tab.location.href = url;
+      else {
+        tab?.close();
+        toast.error('Could not open the signed copy. Please try again or refresh.');
+      }
+    });
+  }
 
   function run(url: string, method: string, done: string) {
     startTransition(async () => {
@@ -114,6 +150,18 @@ export function QuoteRowActions({ id, number, status, recipientEmail }: Props) {
                 View
               </Link>
             </Button>
+            {signedPdfPath && (
+              <Button
+                variant='ghost'
+                size='sm'
+                className='justify-start font-normal'
+                disabled={isPending}
+                onClick={() => openSigned(signedPdfPath)}
+              >
+                <FileSignature className='h-3.5 w-3.5' />
+                Signed copy
+              </Button>
+            )}
             {!locked && (
               <Button
                 variant='ghost'

@@ -132,6 +132,7 @@ export default async function QuotesPage() {
                     number={q.quote_number}
                     status={q.status}
                     recipientEmail={q.clients.email}
+                    signedPdfPath={q.signed_pdf_path}
                   />
                 </TableCell>
               </LinkRow>
