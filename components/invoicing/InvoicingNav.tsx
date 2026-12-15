@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -18,21 +18,32 @@ const links = [
 
 export function InvoicingNav({ unread = 0 }: { unread?: number }) {
   const path = usePathname();
+  const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
+    // On narrow screens the tabs scroll sideways: keep the active one in view
+    navRef.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   }, [path]);
 
   return (
-    <nav className='mb-6 flex gap-1 border-b pb-0'>
+    <nav
+      ref={navRef}
+      className='mb-6 flex snap-x gap-1 overflow-x-auto overscroll-x-contain border-b pb-0
+        [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+    >
       {links.map(({ href, label }) => {
         const active = path.startsWith(href);
         return (
           <Link
             key={href}
             href={href}
+            aria-current={active ? 'page' : undefined}
             className={cn(
-              'relative px-4 py-2 text-sm font-medium transition-colors',
+              `relative shrink-0 snap-start whitespace-nowrap px-4 py-2 text-sm
+              font-medium transition-colors`,
               active
                 ? `text-foreground after:absolute after:bottom-0 after:left-0
                   after:right-0 after:h-0.5 after:bg-foreground`
