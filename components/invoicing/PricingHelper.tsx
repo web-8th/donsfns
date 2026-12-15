@@ -44,7 +44,7 @@ const BLANK_COST: JobCostItem = {
   supplier: null,
   cost: 0,
   multiplier: 1,
-  markup_pct: 30,
+  markup_pct: 10,
   notes: null,
 };
 
@@ -59,7 +59,7 @@ interface Props {
  * Admin-only pricing helper. Both sections work the same way: fill in, press add, and a
  * customer line goes on the quote. Each cost item becomes one lump-sum line showing only
  * its price; its cost, supplier and markup stay private on the job's cost sheet.
- * Defaults: multiplier 1, markup 30%.
+ * Defaults: multiplier 1, markup 10%, site difficulty 30%.
  */
 export function PricingHelper({
   costItems,
@@ -71,7 +71,7 @@ export function PricingHelper({
   const [inch, setInch] = useState(0);
   const [ratePerFt, setRatePerFt] = useState(40);
   // Extra labour for a hard site: slope, rocky ground, tight access, roots…
-  const [difficultyPct, setDifficultyPct] = useState(0);
+  const [difficultyPct, setDifficultyPct] = useState(30);
   const [lineDesc, setLineDesc] = useState('Supply and install fence');
   // The cost item being filled in; cleared after each add
   const [entry, setEntry] = useState<JobCostItem>(BLANK_COST);
