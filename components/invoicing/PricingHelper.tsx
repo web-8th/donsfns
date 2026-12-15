@@ -82,7 +82,14 @@ export function PricingHelper({
   // Fence type from the list, or Other with Don's own description
   const [fenceType, setFenceType] = useState<string | null>(null);
   const [otherDesc, setOtherDesc] = useState('');
-  const lineDesc = fenceType === OTHER ? otherDesc : (fenceType ?? '');
+  const fenceName = fenceType === OTHER ? otherDesc.trim() : (fenceType ?? '');
+  // Customer line, e.g. "Labour - Cedar panels"
+  const lineDesc = fenceName && `Labour - ${fenceName}`;
+  // Cost sheet item type, same list; its line reads "Materials - Cedar panels"
+  const [costType, setCostType] = useState<string | null>(null);
+  const [costOther, setCostOther] = useState('');
+  const costName = costType === OTHER ? costOther.trim() : (costType ?? '');
+  const itemDesc = costName && `Materials - ${costName}`;
   // The cost item being filled in; cleared after each add
   const [entry, setEntry] = useState<JobCostItem>(BLANK_COST);
   const set = (patch: Partial<JobCostItem>) =>
@@ -117,7 +124,7 @@ export function PricingHelper({
   }
 
   function addEntry() {
-    const description = entry.description.trim();
+    const description = itemDesc;
     if (!description || !entryPrice) return;
     onAddLine({
       description,
@@ -128,6 +135,8 @@ export function PricingHelper({
     });
     onCostItemsChange([...costItems, { ...entry, description }]);
     setEntry(BLANK_COST);
+    setCostType(null);
+    setCostOther('');
   }
 
   return (
@@ -229,7 +238,7 @@ export function PricingHelper({
             type='button'
             size='sm'
             variant='outline'
-            disabled={!hasLength || !lineDesc.trim()}
+            disabled={!hasLength || !lineDesc}
             onClick={addLengthLine}
           >
             <Plus />
@@ -266,15 +275,24 @@ export function PricingHelper({
           }}
         >
           <div className='space-y-1'>
-            <Label htmlFor='cost-item' className='text-xs'>
-              Item
-            </Label>
-            <Input
-              id='cost-item'
-              value={entry.description}
-              onChange={(e) => set({ description: e.target.value })}
-              className='h-8'
+            <Label className='text-xs'>Item</Label>
+            <FenceTypeCombobox
+              value={costType}
+              onChange={(type, typed) => {
+                setCostType(type);
+                if (type === OTHER) setCostOther(typed || costOther);
+              }}
             />
+            {costType === OTHER && (
+              <Input
+                aria-label='Describe the materials'
+                value={costOther}
+                onChange={(e) => setCostOther(e.target.value)}
+                placeholder='e.g. Vinyl privacy fence'
+                autoFocus
+                className='h-8'
+              />
+            )}
           </div>
           <div className='space-y-1'>
             <Label className='text-xs'>Supplier</Label>
@@ -309,11 +327,11 @@ export function PricingHelper({
             type='button'
             size='sm'
             variant='outline'
-            disabled={!entry.description.trim() || !entryPrice}
+            disabled={!itemDesc || !entryPrice}
             onClick={addEntry}
           >
             <Plus />
-            Add {entry.description.trim() || 'item'} line
+            Add {itemDesc || 'item'} line
           </Button>
         </div>
       </div>
