@@ -36,8 +36,11 @@ import { cn } from '@/lib/utils';
 import { getDelayClass } from '@/utils/animations';
 
 const schema = z.object({
-  firstName: z.string().min(1, 'First name is required'),
-  lastName: z.string().min(1, 'Last name is required'),
+  firstName: z
+    .string()
+    .min(1, 'First name is required')
+    .max(100, 'First name is too long'),
+  lastName: z.string().min(1, 'Last name is required').max(100, 'Last name is too long'),
   email: z.email('Enter a valid email address'),
   phone: z
     .string()
@@ -45,7 +48,7 @@ const schema = z.object({
     .regex(/^\d{10}$/, 'Enter a 10-digit phone number (numbers only)'),
   service: z.string().min(1, 'Please select a service'),
   preferredDate: z.date().optional(),
-  message: z.string().optional(),
+  message: z.string().max(5000, 'Message is too long').optional(),
   // Honeypot: visually hidden, real users leave it empty
   website: z.string().optional(),
 });

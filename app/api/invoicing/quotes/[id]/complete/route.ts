@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { nextNumber } from '@/lib/invoicing/server';
 import { addDays, BALANCE_DUE_DAYS, pct, round2 } from '@/lib/invoicing/shared';
 import type { Quote } from '@/types/database';
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 /**
@@ -73,7 +74,7 @@ export async function POST(
     const { data } = await db.from('invoices').select('id').eq('quote_id', id).single();
     return NextResponse.json({ id: data?.id });
   }
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
 
   const now = new Date().toISOString();
   await db

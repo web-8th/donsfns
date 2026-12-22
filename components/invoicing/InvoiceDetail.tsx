@@ -21,10 +21,12 @@ import { SendInvoiceButton } from '@/components/invoicing/SendInvoiceButton';
 import { Text } from '@/components/Text';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { requireUser } from '@/utils/supabase/require-user';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 /** The body of a invoice's detail view: shared by the full page and the side panel. */
 export async function InvoiceDetail({ id }: { id: string }) {
+  await requireUser();
   const supabase = createAdminClient();
 
   const [{ data: raw }, { data: logData }, settings] = await Promise.all([

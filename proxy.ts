@@ -12,6 +12,15 @@ export async function proxy(request: NextRequest) {
     return supabaseResponse;
   }
 
+  // Same for the admin pages. Without this they render before the layout's redirect
+  // and the redirect's body carries the data. /quote/[token] stays public: customers
+  // sign there without an account.
+  if (pathname === '/invoicing' || pathname.startsWith('/invoicing/')) {
+    const { user, supabaseResponse } = await updateSession(request);
+    if (!user) return NextResponse.redirect(new URL('/', request.url));
+    return supabaseResponse;
+  }
+
   if (!AUTH_ENABLED) {
     return NextResponse.next();
   }
@@ -38,6 +47,10 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    // Listed on their own so the file-extension exclusion below can't skip them
+    // (/api/invoicing/invoices/x.png)
+    '/invoicing/:path*',
+    '/api/invoicing/:path*',
     /*
      * Match all request paths except for the ones starting with:
      * - _next/static (static files)

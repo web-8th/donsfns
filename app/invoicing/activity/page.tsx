@@ -22,6 +22,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { money } from '@/lib/invoicing/shared';
 import { cn } from '@/lib/utils';
+import { requireUser } from '@/utils/supabase/require-user';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 type Doc = { total: number; clients: { id: string; name: string } | null };
@@ -83,6 +84,7 @@ function detail(a: Row): string | null {
 }
 
 export default async function ActivityPage() {
+  await requireUser();
   const { data } = await createAdminClient()
     .from('activity')
     .select(

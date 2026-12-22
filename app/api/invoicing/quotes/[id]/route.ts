@@ -6,6 +6,7 @@ import { quoteInputSchema } from '@/lib/invoicing/quote-input';
 import { computeTotals } from '@/lib/invoicing/shared';
 import { isInvoiced, jobQuotes, syncSplit } from '@/lib/invoicing/split';
 import { deleteQuote, quoteDeleteImpact } from '@/lib/invoicing/delete-quote';
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 // Accepted quotes are the signed agreement; cancelled ones are closed.
@@ -51,7 +52,7 @@ export async function PATCH(
       updated_at: new Date().toISOString(),
     })
     .eq('id', id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
 
   // Same scope and fresh share totals for every party of a split job
   const synced = await syncSplit(db, cur.job_id, {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 export async function GET(
@@ -18,6 +19,6 @@ export async function GET(
     .from('donsfns_invoices')
     .createSignedUrl(pdfPath, 3600);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   return NextResponse.json({ url: data.signedUrl });
 }

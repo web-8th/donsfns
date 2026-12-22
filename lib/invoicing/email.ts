@@ -1,4 +1,4 @@
-import { paymentInstructions } from '@/lib/invoicing/quote-email';
+import { esc, paymentInstructions } from '@/lib/invoicing/quote-email';
 import { owing } from '@/lib/invoicing/shared';
 import type { InvoiceSnapshot } from '@/types/database';
 
@@ -41,7 +41,7 @@ export function buildInvoiceEmailHtml(snapshot: InvoiceSnapshot): string {
     .map(
       (item, i) => `
       <tr style="background:${i % 2 === 1 ? brand.light : brand.cream};">
-        <td style="padding:9px 12px;font-size:13px;color:${brand.dark};border-bottom:1px solid ${brand.border};">${item.description}</td>
+        <td style="padding:9px 12px;font-size:13px;color:${brand.dark};border-bottom:1px solid ${brand.border};">${esc(item.description)}</td>
         <td style="padding:9px 12px;font-size:13px;color:${brand.dark};text-align:right;border-bottom:1px solid ${brand.border};">${item.quantity}</td>
         <td style="padding:9px 12px;font-size:13px;color:${brand.dark};text-align:right;border-bottom:1px solid ${brand.border};">${fmt(item.rate)}</td>
         <td style="padding:9px 12px;font-size:13px;color:${brand.dark};text-align:right;border-bottom:1px solid ${brand.border};">${fmt(item.amount)}</td>
@@ -60,7 +60,7 @@ export function buildInvoiceEmailHtml(snapshot: InvoiceSnapshot): string {
   const notesSection = notes
     ? `<div style="margin-top:28px;padding:14px;border:1px solid ${brand.border};background:${brand.light};">
         <p style="margin:0 0 6px;font-size:10px;font-weight:bold;color:${brand.mid};text-transform:uppercase;letter-spacing:0.08em;">Notes</p>
-        <p style="margin:0;font-size:13px;color:${brand.dark};line-height:1.6;">${notes}</p>
+        <p style="margin:0;font-size:13px;color:${brand.dark};line-height:1.6;">${esc(notes)}</p>
       </div>`
     : '';
 
@@ -72,10 +72,10 @@ export function buildInvoiceEmailHtml(snapshot: InvoiceSnapshot): string {
       : '';
 
   const clientAddress = client.address
-    ? `<p style="margin:2px 0;font-size:12px;color:${brand.mid};">${client.address}</p>`
+    ? `<p style="margin:2px 0;font-size:12px;color:${brand.mid};">${esc(client.address)}</p>`
     : '';
   const clientPhone = client.phone
-    ? `<p style="margin:2px 0;font-size:12px;color:${brand.mid};">${client.phone}</p>`
+    ? `<p style="margin:2px 0;font-size:12px;color:${brand.mid};">${esc(client.phone)}</p>`
     : '';
 
   return `<!DOCTYPE html>
@@ -118,9 +118,9 @@ export function buildInvoiceEmailHtml(snapshot: InvoiceSnapshot): string {
                 <tr>
                   <td style="vertical-align:top;">
                     <p style="margin:0 0 6px;font-size:10px;font-weight:bold;color:${brand.mid};text-transform:uppercase;letter-spacing:0.08em;">Bill To</p>
-                    <p style="margin:0 0 3px;font-size:14px;font-weight:bold;color:${brand.dark};">${client.name}</p>
+                    <p style="margin:0 0 3px;font-size:14px;font-weight:bold;color:${brand.dark};">${esc(client.name)}</p>
                     ${clientAddress}
-                    <p style="margin:2px 0;font-size:12px;color:${brand.mid};">${client.email}</p>
+                    <p style="margin:2px 0;font-size:12px;color:${brand.mid};">${esc(client.email)}</p>
                     ${clientPhone}
                   </td>
                   <td style="text-align:right;vertical-align:top;">

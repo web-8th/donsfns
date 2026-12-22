@@ -3,10 +3,12 @@ import { notFound } from 'next/navigation';
 import type { Client, Invoice } from '@/types/database';
 import { InvoiceForm } from '@/components/invoicing/InvoiceForm';
 import { Text } from '@/components/Text';
+import { requireUser } from '@/utils/supabase/require-user';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 /** The edit form: shared by the full page and the side panel. */
 export async function EditInvoice({ id }: { id: string }) {
+  await requireUser();
   const supabase = createAdminClient();
 
   const [{ data: raw }, { data: clientData }] = await Promise.all([

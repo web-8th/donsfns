@@ -5,6 +5,7 @@ import { createJob, deleteJobIfEmpty } from '@/lib/invoicing/jobs';
 import { quoteInputSchema } from '@/lib/invoicing/quote-input';
 import { nextNumber } from '@/lib/invoicing/server';
 import { computeTotals } from '@/lib/invoicing/shared';
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 // New quote = new job (status "quoted"). The sketch and cost sheet live on the job.
@@ -34,7 +35,7 @@ export async function POST(request: NextRequest) {
     .single();
   if (error) {
     await deleteJobIfEmpty(db, job.id);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
 
   if (cost_items.length) {

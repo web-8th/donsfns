@@ -2,6 +2,7 @@ import { revalidatePath } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 
 import { syncJobPaid } from '@/lib/invoicing/payments';
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 // Remove a payment Don recorded by mistake. Webhook payments (later phases) stay.
@@ -17,7 +18,7 @@ export async function DELETE(
     .eq('id', id)
     .eq('recorded_by', 'don')
     .select('job_id');
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   if (data?.[0]) await syncJobPaid(db, data[0].job_id);
   revalidatePath('/invoicing', 'layout');
   return NextResponse.json({});

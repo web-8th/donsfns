@@ -32,10 +32,7 @@ export async function POST(
     .single();
 
   if (invErr || !raw) {
-    return NextResponse.json(
-      { error: invErr?.message ?? 'Invoice not found' },
-      { status: 404 }
-    );
+    return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
   }
 
   const invoice = raw as unknown as Invoice & { clients: Client };

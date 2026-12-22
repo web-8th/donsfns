@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { LineItem } from '@/types/database';
 import { createJob, deleteJobIfEmpty } from '@/lib/invoicing/jobs';
 import { nextNumber } from '@/lib/invoicing/server';
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 export async function GET() {
@@ -12,7 +13,7 @@ export async function GET() {
     .from('invoices')
     .select('*, clients(*)')
     .order('created_at', { ascending: false });
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   return NextResponse.json(data);
 }
 
@@ -42,7 +43,7 @@ export async function POST(request: NextRequest) {
     .single();
   if (error) {
     await deleteJobIfEmpty(supabase, job.id);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
   revalidatePath('/invoicing/invoices');
   return NextResponse.json({ id: (row as { id: string }).id }, { status: 201 });

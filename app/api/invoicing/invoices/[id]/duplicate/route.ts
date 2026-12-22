@@ -5,6 +5,7 @@ import type { Invoice } from '@/types/database';
 import { createJob, deleteJobIfEmpty } from '@/lib/invoicing/jobs';
 import { nextNumber } from '@/lib/invoicing/server';
 import { computeTotals } from '@/lib/invoicing/shared';
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 /**
@@ -41,7 +42,7 @@ export async function POST(
     .single();
   if (error) {
     await deleteJobIfEmpty(db, job.id);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return serverError(error);
   }
   revalidatePath('/invoicing/invoices');
   return NextResponse.json({ id: row.id }, { status: 201 });

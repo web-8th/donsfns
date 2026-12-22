@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { logActivity, nextNumber } from '@/lib/invoicing/server';
 import { DEFAULT_TAX_PCT, pct } from '@/lib/invoicing/shared';
 import { isInvoiced, jobQuotes, syncSplit } from '@/lib/invoicing/split';
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 const schema = z.object({
@@ -135,7 +136,7 @@ export async function POST(
         tax_rate: exempt.get(p.client_id) ? 0 : baseRate,
         share_rate: p.rate,
       });
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      if (error) return serverError(error);
     }
   }
 

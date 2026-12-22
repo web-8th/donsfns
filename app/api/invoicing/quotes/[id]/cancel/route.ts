@@ -6,6 +6,7 @@ import { buildCancellationHtml } from '@/lib/invoicing/quote-email';
 import { logActivity, logEmail, paidToward, sendEmail } from '@/lib/invoicing/server';
 import { owing } from '@/lib/invoicing/shared';
 import type { Client, Quote } from '@/types/database';
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 // Restocking fee: Don's cost when materials were already brought in (fuel, return, handling)
@@ -58,7 +59,7 @@ export async function POST(
     .eq('id', id)
     .eq('status', quote.status)
     .select('id');
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   if (!data?.length)
     return NextResponse.json({ error: 'Quote changed, refresh' }, { status: 409 });
   // Split job: stays open while another party is still in

@@ -2,9 +2,11 @@ import type { Client, Invoice, InvoiceSnapshot } from '@/types/database';
 import { docDraftTotal, listDrafts, type DocDraftValues } from '@/lib/invoicing/drafts';
 import { computeIsStale } from '@/lib/invoicing/is-stale';
 import { InvoicesTable } from '@/components/invoicing/InvoicesTable';
+import { requireUser } from '@/utils/supabase/require-user';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 export default async function InvoicesPage() {
+  await requireUser();
   const supabase = createAdminClient();
 
   const [{ data }, { data: allLogs }, drafts] = await Promise.all([

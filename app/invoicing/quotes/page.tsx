@@ -2,8 +2,10 @@ import type { Client, Quote, QuoteEmailLog, Sketch } from '@/types/database';
 import { computeIsStale } from '@/lib/invoicing/is-stale';
 import { QuotesTable } from '@/components/invoicing/QuotesTable';
 import { docDraftTotal, listDrafts, type DocDraftValues } from '@/lib/invoicing/drafts';
+import { requireUser } from '@/utils/supabase/require-user';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 export default async function QuotesPage() {
+  await requireUser();
   const db = createAdminClient();
   const [{ data }, { data: logs }, drafts] = await Promise.all([
     db
