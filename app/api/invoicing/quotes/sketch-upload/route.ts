@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { QUOTES_BUCKET } from '@/lib/invoicing/server';
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 const TYPES: Record<string, string> = {
@@ -19,6 +20,6 @@ export async function POST(request: NextRequest) {
   const { data, error } = await createAdminClient()
     .storage.from(QUOTES_BUCKET)
     .createSignedUploadUrl(path);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   return NextResponse.json({ path, token: data.token });
 }

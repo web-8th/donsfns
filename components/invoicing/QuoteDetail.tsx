@@ -39,6 +39,7 @@ import {
   round2,
   shareLabel,
 } from '@/lib/invoicing/shared';
+import { requireUser } from '@/utils/supabase/require-user';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 const when = (iso: string) => format(new Date(iso), "MMM d, yyyy 'at' h:mm a");
@@ -74,6 +75,7 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
 
 /** The body of a quote's detail view: shared by the full page and the side panel. */
 export async function QuoteDetail({ id }: { id: string }) {
+  await requireUser();
   const db = createAdminClient();
   const [{ data: raw }, { data: logData }, { data: payData }, settings] =
     await Promise.all([

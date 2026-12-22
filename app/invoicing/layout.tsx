@@ -1,8 +1,6 @@
-import { redirect } from 'next/navigation';
-
 import { InvoicingNav } from '@/components/invoicing/InvoicingNav';
 import { Text } from '@/components/Text';
-import { createClient } from '@/utils/supabase/server';
+import { requireUser } from '@/utils/supabase/require-user';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 export default async function InvoicingLayout({
@@ -13,12 +11,7 @@ export default async function InvoicingLayout({
   // A quote or invoice opened in a side panel over the page (see @modal)
   modal: React.ReactNode;
 }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) redirect('/');
+  await requireUser();
 
   const { count: unread } = await createAdminClient()
     .from('activity')

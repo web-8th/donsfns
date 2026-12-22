@@ -4,10 +4,12 @@ import type { Client, JobCostItem, Quote, Sketch, Supplier } from '@/types/datab
 import { InvoiceForm } from '@/components/invoicing/InvoiceForm';
 import { Text } from '@/components/Text';
 import { signSketches } from '@/lib/invoicing/server';
+import { requireUser } from '@/utils/supabase/require-user';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 /** The edit form: shared by the full page and the side panel. */
 export async function EditQuote({ id }: { id: string }) {
+  await requireUser();
   const db = createAdminClient();
   const { data: raw } = await db
     .from('quotes')

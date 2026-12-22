@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { normalizeGstNumber } from '@/lib/invoicing/shared';
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 const schema = z.object({
@@ -36,7 +37,7 @@ export async function PATCH(request: NextRequest) {
       notify_email: v.notify_email,
       updated_at: new Date().toISOString(),
     });
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   revalidatePath('/invoicing/settings');
   return NextResponse.json({ gst_number: gst });
 }

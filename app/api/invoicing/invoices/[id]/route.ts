@@ -2,6 +2,7 @@ import { revalidatePath } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 
 import { deleteJobIfEmpty, syncJobClient } from '@/lib/invoicing/jobs';
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 export async function GET(
@@ -19,8 +20,8 @@ export async function GET(
       .order('sent_at', { ascending: false }),
   ]);
   if (invErr) {
-    const status = invErr.code === 'PGRST116' ? 404 : 500;
-    return NextResponse.json({ error: invErr.message }, { status });
+    if (invErr.code !== 'PGRST116') return serverError(invErr);
+    return NextResponse.json({ error: 'Invoice not found' }, { status: 404 });
   }
   return NextResponse.json({ invoice, logs: logs ?? [] });
 }
@@ -49,7 +50,7 @@ export async function PATCH(
     .eq('id', id)
     .select('job_id')
     .single();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   await syncJobClient(supabase, updated.job_id, body.client_id);
   revalidatePath('/invoicing/invoices');
   revalidatePath(`/invoicing/invoices/${id}`);
@@ -78,7 +79,7 @@ export async function DELETE(
     .delete()
     .eq('id', id)
     .select('job_id');
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   if (deleted?.[0]) await deleteJobIfEmpty(supabase, deleted[0].job_id);
   revalidatePath('/invoicing/invoices');
   return NextResponse.json({});

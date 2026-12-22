@@ -1,12 +1,13 @@
 import { revalidatePath } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 export async function GET() {
   const supabase = createAdminClient();
   const { data, error } = await supabase.from('clients').select('*').order('name');
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   return NextResponse.json(data);
 }
 
@@ -26,7 +27,7 @@ export async function POST(request: NextRequest) {
     })
     .select('*')
     .single();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   revalidatePath('/invoicing/clients');
   return NextResponse.json(data, { status: 201 });
 }

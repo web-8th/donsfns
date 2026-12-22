@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { Sketch } from '@/types/database';
 import { signSketches } from '@/lib/invoicing/server';
 import { createClient } from '@/utils/supabase/server';
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 // Autosaved form drafts, one per signed-in user per form key
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest) {
     .eq('user_id', uid)
     .eq('key', key)
     .maybeSingle();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   if (!data) return NextResponse.json({ draft: null });
 
   // Quote drafts can hold sketches uploaded before the quote was saved: sign them
@@ -53,7 +54,7 @@ export async function PUT(request: NextRequest) {
   const { error } = await createAdminClient()
     .from('form_drafts')
     .upsert({ user_id: uid, key, data, updated_at });
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   return NextResponse.json({ updated_at });
 }
 
@@ -67,6 +68,6 @@ export async function DELETE(request: NextRequest) {
     .delete()
     .eq('user_id', uid)
     .eq('key', key);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   return NextResponse.json({});
 }

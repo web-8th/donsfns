@@ -1,6 +1,7 @@
 import { revalidatePath } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 export async function PATCH(
@@ -31,11 +32,11 @@ export async function PATCH(
     })
     .eq('id', id);
   if (error) {
-    const msg =
-      error.code === '23505'
-        ? 'A supplier with that name already exists.'
-        : error.message;
-    return NextResponse.json({ error: msg }, { status: 500 });
+    if (error.code !== '23505') return serverError(error);
+    return NextResponse.json(
+      { error: 'A supplier with that name already exists.' },
+      { status: 409 }
+    );
   }
 
   // Cost sheets keep the supplier's name: follow a rename
@@ -57,7 +58,7 @@ export async function DELETE(
   const { id } = await params;
   const supabase = createAdminClient();
   const { error } = await supabase.from('suppliers').delete().eq('id', id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   revalidatePath('/invoicing/suppliers');
   return NextResponse.json({});
 }

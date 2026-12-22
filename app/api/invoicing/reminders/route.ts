@@ -2,6 +2,7 @@ import { revalidatePath } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 const schema = z.object({
@@ -20,7 +21,7 @@ export async function POST(request: NextRequest) {
     .from(table)
     .update({ reminders_paused: paused })
     .eq('id', id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   revalidatePath(`/invoicing/${table}/${id}`);
   return NextResponse.json({});
 }

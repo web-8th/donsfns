@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
 import { syncJobPaid } from '@/lib/invoicing/payments';
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 const schema = z
@@ -45,7 +46,7 @@ export async function POST(request: NextRequest) {
     received_at: new Date(p.received_at + 'T12:00:00').toISOString(),
     recorded_by: 'don',
   });
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   await syncJobPaid(db, doc.job_id);
 
   revalidatePath('/invoicing', 'layout');

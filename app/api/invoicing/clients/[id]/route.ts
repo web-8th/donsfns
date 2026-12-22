@@ -1,6 +1,7 @@
 import { revalidatePath } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 export async function PATCH(
@@ -22,7 +23,7 @@ export async function PATCH(
       band_name: body.band_name || null,
     })
     .eq('id', id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   revalidatePath('/invoicing/clients');
   return NextResponse.json({});
 }
@@ -34,7 +35,7 @@ export async function DELETE(
   const { id } = await params;
   const supabase = createAdminClient();
   const { error } = await supabase.from('clients').delete().eq('id', id);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   revalidatePath('/invoicing/clients');
   return NextResponse.json({});
 }

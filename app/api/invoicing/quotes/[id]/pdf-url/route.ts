@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { QUOTES_BUCKET } from '@/lib/invoicing/server';
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 // Admin download of a sent quote PDF from the send history
@@ -31,6 +32,6 @@ export async function GET(
   const { data, error } = await db.storage
     .from(QUOTES_BUCKET)
     .createSignedUrl(pdfPath, 3600);
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return serverError(error);
   return NextResponse.json({ url: data.signedUrl });
 }

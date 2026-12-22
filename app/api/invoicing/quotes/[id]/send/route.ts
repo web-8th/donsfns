@@ -28,10 +28,7 @@ export async function POST(
     .eq('id', id)
     .single();
   if (qErr || !raw) {
-    return NextResponse.json(
-      { error: qErr?.message ?? 'Quote not found' },
-      { status: 404 }
-    );
+    return NextResponse.json({ error: 'Quote not found' }, { status: 404 });
   }
 
   const quote = raw as unknown as Quote & {

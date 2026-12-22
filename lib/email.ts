@@ -1,3 +1,5 @@
+import { esc } from '@/lib/invoicing/quote-email';
+
 export function buildEmailHtml({
   firstName,
   lastName,
@@ -20,7 +22,7 @@ export function buildEmailHtml({
       ? `
       <tr>
         <td style="color:#8a7f6e;padding:6px 0;width:120px;vertical-align:top;font-family:Georgia,serif;font-size:13px;">${label}</td>
-        <td style="color:#3d3126;padding:6px 0;font-family:Georgia,serif;font-size:13px;">${value}</td>
+        <td style="color:#3d3126;padding:6px 0;font-family:Georgia,serif;font-size:13px;">${esc(value)}</td>
       </tr>`
       : '';
 
@@ -28,7 +30,7 @@ export function buildEmailHtml({
     ? `
     <div style="border-left:2px solid #d4c9b8;padding-left:1rem;margin-bottom:1.5rem;">
       <p style="font-size:12px;color:#8a7f6e;margin:0 0 4px;font-family:Georgia,serif;text-transform:uppercase;letter-spacing:0.08em;">Message</p>
-      <p style="font-size:14px;color:#3d3126;margin:0;line-height:1.7;font-family:Georgia,serif;">${message}</p>
+      <p style="font-size:14px;color:#3d3126;margin:0;line-height:1.7;font-family:Georgia,serif;">${esc(message)}</p>
     </div>`
     : '';
 
@@ -45,11 +47,11 @@ export function buildEmailHtml({
           <table style="width:100%;border-collapse:collapse;">
             <tr>
               <td style="color:#8a7f6e;padding:6px 0;width:120px;font-size:13px;text-transform:uppercase;letter-spacing:0.06em;">Name</td>
-              <td style="color:#3d3126;font-weight:500;padding:6px 0;font-size:14px;">${firstName} ${lastName}</td>
+              <td style="color:#3d3126;font-weight:500;padding:6px 0;font-size:14px;">${esc(firstName)} ${esc(lastName)}</td>
             </tr>
             <tr>
               <td style="color:#8a7f6e;padding:6px 0;font-size:13px;text-transform:uppercase;letter-spacing:0.06em;">Email</td>
-              <td style="color:#3d3126;padding:6px 0;font-size:14px;">${email}</td>
+              <td style="color:#3d3126;padding:6px 0;font-size:14px;">${esc(email)}</td>
             </tr>
             ${optionalRow('Phone', phone)}
             ${optionalRow('Service', service)}
@@ -59,9 +61,9 @@ export function buildEmailHtml({
 
         ${optionalMessage}
 
-        <a href="mailto:${email}?subject=${encodeURIComponent(`Re: Your Don's Fences & Services inquiry, ${firstName}`)}"
+        <a href="mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`Re: Your Don's Fences & Services inquiry, ${firstName}`)}"
           style="display:block;text-align:center;background:#3d3126;color:#f5ede3;text-decoration:none;padding:14px;border-radius:4px;font-size:13px;letter-spacing:0.1em;text-transform:uppercase;">
-          Reply to ${firstName}
+          Reply to ${esc(firstName)}
         </a>
 
         <div style="margin-top:1.5rem;font-size:11px;color:#8a7f6e;text-align:center;">Sent from Don's Fences &amp; Services — donsfences.ca</div>
@@ -81,7 +83,7 @@ export function buildConfirmationHtml({ firstName }: { firstName: string }) {
       </div>
 
       <div style="padding:2rem;">
-        <p style="font-size:15px;color:#3d3126;margin:0 0 1rem;font-family:Georgia,serif;">Hi ${firstName},</p>
+        <p style="font-size:15px;color:#3d3126;margin:0 0 1rem;font-family:Georgia,serif;">Hi ${esc(firstName)},</p>
         <p style="font-size:14px;color:#3d3126;line-height:1.7;margin:0 0 1.5rem;font-family:Georgia,serif;">
           Thanks for reaching out. I've received your message and will get back to you shortly.
         </p>

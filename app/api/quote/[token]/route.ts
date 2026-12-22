@@ -13,6 +13,7 @@ import {
   sendEmail,
 } from '@/lib/invoicing/server';
 import { DECLINE_REASONS, money } from '@/lib/invoicing/shared';
+import { serverError } from '@/lib/api-error';
 import { createAdminClient } from '@/utils/supabase/server-admin';
 
 const schema = z.discriminatedUnion('action', [
@@ -110,7 +111,7 @@ export async function POST(
   if (error || !data?.length) {
     if (signed) await db.storage.from(QUOTES_BUCKET).remove([signed.path]);
     return error
-      ? NextResponse.json({ error: error.message }, { status: 500 })
+      ? serverError(error)
       : NextResponse.json(
           { error: 'This quote can no longer be changed' },
           { status: 409 }
